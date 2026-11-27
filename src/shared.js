@@ -48,6 +48,8 @@
     /** Where the floating window was dragged to, in pixels from the window's top left; unset until moved. */
     floatX: null,
     floatY: null,
+    /** Left and Right: the bar against the chat area's `edge`, or `near` the conversation. */
+    sideSnap: 'edge',
   }
 
   /** The positions offered, with their labels. */
@@ -110,6 +112,7 @@
     if (!(s.position in POSITIONS)) s.position = DEFAULT_SETTINGS.position
     if (s.barFill !== 'remaining') s.barFill = 'used'
     for (const k of ['floatX', 'floatY']) s[k] = Number.isFinite(s[k]) ? Math.round(s[k]) : null
+    if (s.sideSnap !== 'near') s.sideSnap = 'edge'
     if (!CHECK_RATES.includes(Number(s.checkMinutes))) s.checkMinutes = DEFAULT_SETTINGS.checkMinutes
     s.checkMinutes = Number(s.checkMinutes)
     for (const k of ['isMinimized', 'showBadge', 'alertsOn', 'advanced']) s[k] = Boolean(s[k])

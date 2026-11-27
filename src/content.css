@@ -422,15 +422,15 @@ html[data-mode='dark'] #um-usage-meter.um-float {
   bottom: 0;
 }
 
-/* Beside a vertical bar the tooltip opens toward the conversation. */
-#um-usage-meter.um-pos-right .um-vertical .um-tip {
+/* Beside a vertical bar the tooltip opens toward the side with room. */
+#um-usage-meter .um-vertical.um-tip-left .um-tip {
   left: auto;
   right: calc(100% + 8px);
   bottom: 50%;
   transform: translateY(50%);
 }
 
-#um-usage-meter.um-pos-left .um-vertical .um-tip {
+#um-usage-meter .um-vertical.um-tip-right .um-tip {
   left: calc(100% + 8px);
   bottom: 50%;
   transform: translateY(50%);
@@ -596,4 +596,35 @@ html[data-mode='dark'] #um-usage-meter.um-side .um-side-main {
    positions' dark-mode outline must not draw around it. */
 html[data-mode='dark'] #um-usage-meter.um-side {
   box-shadow: none;
+}
+
+/* Open, the side panel spans from the chat area's edge to the message box:
+   the bar stays on the edge and the tiles card keeps to the message box's
+   side at its usual width, the gap between letting clicks through. */
+#um-usage-meter.um-side .um-side-body {
+  justify-content: space-between;
+}
+
+#um-usage-meter.um-side .um-side-main {
+  flex: 0 1 236px;
+  min-width: 0;
+}
+
+/* The side bar can be dragged sideways between its two snaps. */
+#um-usage-meter.um-side .um-bar-wrap.um-vertical {
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+#um-usage-meter.um-side.um-dragging .um-bar-wrap.um-vertical {
+  cursor: grabbing;
+}
+
+#um-usage-meter.um-side.um-dragging .um-tip {
+  visibility: hidden;
+}
+
+#um-usage-meter .um-vertical .um-bar:focus-visible {
+  outline: 2px solid var(--um-focus);
+  outline-offset: 2px;
 }

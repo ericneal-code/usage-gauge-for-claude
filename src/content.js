@@ -338,9 +338,15 @@
     const fill = vertical
       ? { height: `${shown}%`, width: '100%', background: UM.blendColor(used, settings) }
       : { width: `${shown}%`, background: UM.blendColor(used, settings) }
+    // A side panel's bar can be dragged (or moved with ←/→) between its two
+    // snaps; its tooltip opens on the side with room.
+    const side = vertical ? sideBarControls() : null
     return el(
       'div',
-      { class: `um-bar-wrap${vertical ? ' um-vertical' : ''}` },
+      {
+        class: `um-bar-wrap${vertical ? ` um-vertical ${side.tipClass}` : ''}`,
+        ...(side ? { onpointerdown: side.onpointerdown } : {}),
+      },
       el(
         'div',
         {
@@ -348,17 +354,102 @@
           style: vertical ? { width: `${thickness}px` } : { height: `${thickness}px` },
           role: 'progressbar',
           tabindex: 0,
-          'aria-label': label,
+          'aria-label': vertical ? `${label}. Drag sideways or use the arrow keys to move the bar.` : label,
           'aria-valuetext': detail,
           'aria-valuemin': 0,
           'aria-valuemax': 100,
           'aria-valuenow': Math.round(shown),
-          ...(vertical ? { 'aria-orientation': 'vertical' } : {}),
+          ...(vertical ? { 'aria-orientation': 'vertical', onkeydown: side.onkeydown } : {}),
         },
         el('div', { class: 'um-bar-fill', style: fill }),
       ),
-      el('div', { class: 'um-tip', 'aria-hidden': 'true' }, detail),
+      el('div', { class: 'um-tip', 'aria-hidden': 'true' }, vertical ? `${detail} · drag to move` : detail),
     )
+  }
+
+  /**
+   * Left and Right: whether the bar comes before the tiles (left to right).
+   * The bar sits at its snap (the chat area's edge, or next to the
+   * conversation) and the tiles fill the side away from it, so they never
+   * cover the sidebar or the message box.
+   */
+  const sideBarFirst = () => (placement === 'left') === (settings.sideSnap === 'edge')
+
+  /**
+   * Dragging a side panel's bar: it follows the pointer sideways, then snaps
+   * to whichever spot is nearer, the chat area's edge or next to the
+   * conversation. A movement of a few pixels is a click, not a drag. With the
+   * bar focused, ← and → move it to the snap on that side.
+   */
+  const sideBarControls = () => {
+    const snapTo = sideSnap => {
+      if (sideSnap !== settings.sideSnap) {
+        liveMessage = sideSnap === 'edge' ? 'Bar moved to the edge.' : 'Bar moved next to the conversation.'
+        save({ sideSnap })
+      }
+      focusLater('.um-vertical .um-bar')
+    }
+    // Which snap lies toward the left of the screen, for the arrow keys.
+    const leftSnap = placement === 'left' ? 'edge' : 'near'
+    const rightSnap = placement === 'left' ? 'near' : 'edge'
+
+    const onpointerdown = ev => {
+      if (ev.button !== 0) return
+      const wrap = ev.currentTarget
+      const root = document.getElementById(ROOT_ID)
+      const composer = findComposer()
+      if (!root || !composer) return
+      const box = composer.getBoundingClientRect()
+      const area = chatArea(document.documentElement.clientWidth)
+      // The bar's two snaps, as screen x positions of its center.
+      const edgeX = placement === 'left' ? area.left + EDGE + SIDE_MIN_WIDTH / 2 : area.right - EDGE - SIDE_MIN_WIDTH / 2
+      const nearX = placement === 'left' ? box.left - GAP - SIDE_MIN_WIDTH / 2 : box.right + GAP + SIDE_MIN_WIDTH / 2
+      const startX = ev.clientX
+      const lo = Math.min(edgeX, nearX)
+      const hi = Math.max(edgeX, nearX)
+      // Minimized, the whole slim column moves; open, just the bar within the panel.
+      const moving = settings.isMinimized ? root : wrap
+      let dragging = false
+      wrap.setPointerCapture(ev.pointerId)
+      const move = e => {
+        const dx = e.clientX - startX
+        if (!dragging && Math.abs(dx) < 5) return
+        if (!dragging) {
+          dragging = true
+          root.classList.add('um-dragging')
+        }
+        const rect = wrap.getBoundingClientRect()
+        const center = rect.left + rect.width / 2 - (parseFloat(moving.dataset.dx) || 0)
+        const limited = UM.clamp(center + dx, lo, hi) - center
+        moving.dataset.dx = String(limited)
+        moving.style.transform = `translateX(${limited}px)`
+      }
+      const up = e => {
+        wrap.removeEventListener('pointermove', move)
+        wrap.removeEventListener('pointerup', up)
+        wrap.removeEventListener('pointercancel', up)
+        root.classList.remove('um-dragging')
+        moving.style.transform = ''
+        delete moving.dataset.dx
+        if (!dragging) return
+        const x = UM.clamp(e.clientX, lo, hi)
+        snapTo(Math.abs(x - edgeX) <= Math.abs(x - nearX) ? 'edge' : 'near')
+      }
+      wrap.addEventListener('pointermove', move)
+      wrap.addEventListener('pointerup', up)
+      wrap.addEventListener('pointercancel', up)
+    }
+
+    const onkeydown = ev => {
+      if (ev.key === 'ArrowLeft') snapTo(leftSnap)
+      else if (ev.key === 'ArrowRight') snapTo(rightSnap)
+      else return
+      ev.preventDefault()
+    }
+
+    // The tooltip opens toward the side with room: rightward when the bar is
+    // the left end of its panel (or column), leftward when it is the right end.
+    return { onpointerdown, onkeydown, tipClass: sideBarFirst() ? 'um-tip-right' : 'um-tip-left' }
   }
 
   const cell = t =>
@@ -643,7 +734,7 @@
       return el(
         'section',
         { id: ROOT_ID, class: 'um-root', 'aria-label': 'Usage gauge' },
-        el('div', { class: 'um-side-body' }, ...(placement === 'right' ? [main, vbar] : [vbar, main])),
+        el('div', { class: 'um-side-body' }, ...(sideBarFirst() ? [vbar, main] : [main, vbar])),
         live,
       )
     }
@@ -781,20 +872,27 @@
 
     // Left and Right: the panel spans the chat area's full height, from just
     // below the title to the bottom of the message box, so its bar runs the
-    // whole length; the tiles card sits at the bottom, beside the message box.
-    // It stays inside the chat area (never over claude.ai's sidebar): in the
-    // room between the message box and the area's edge, narrower if that
-    // room is narrow, and over the conversation's margin only when there is
-    // too little room for even the narrowest card.
+    // whole length. Its bar always sits against the chat area's outer edge,
+    // open or minimized, so it never moves; open, the panel fills the room
+    // from that edge to the message box, with the tiles card at the message
+    // box's side, nearest the conversation. It never reaches over claude.ai's
+    // sidebar (when there is no room at all, the gauge goes above instead).
     const area = chatArea(vw)
     const room =
       placement === 'right' ? area.right - EDGE - (box.right + GAP) : box.left - GAP - (area.left + EDGE)
-    const width = settings.isMinimized ? SIDE_MIN_WIDTH : UM.clamp(room, SIDE_MIN_CARD, SIDE_WIDTH)
+    const width = settings.isMinimized ? SIDE_MIN_WIDTH : Math.max(room, SIDE_MIN_CARD)
     style.width = `${Math.round(width)}px`
+    // Open, the panel fills the room; minimized, the slim column sits at the
+    // bar's chosen snap: against the area's edge, or next to the message box.
+    const atEdge = !settings.isMinimized || settings.sideSnap === 'edge'
     const left =
       placement === 'right'
-        ? Math.min(area.right - EDGE - width, box.right + GAP)
-        : Math.max(area.left + EDGE, box.left - GAP - width)
+        ? atEdge
+          ? area.right - EDGE - width
+          : box.right + GAP
+        : atEdge
+          ? area.left + EDGE
+          : box.left - GAP - width
     const bottom = Math.max(GAP, vh - box.bottom)
     style.left = `${Math.round(left)}px`
     style.top = `${Math.round(top)}px`
