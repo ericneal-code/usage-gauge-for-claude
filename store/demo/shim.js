@@ -10,6 +10,8 @@
     ...(q.get('pos') ? { position: q.get('pos') } : {}),
     ...(q.get('fill') ? { barFill: q.get('fill') } : {}),
     ...(q.get('snap') ? { sideSnap: q.get('snap') } : {}),
+    ...(q.get('thk') ? { thickness: q.get('thk') } : {}),
+    ...(q.get('fx') ? { floatX: Number(q.get('fx')), floatY: Number(q.get('fy')) } : {}),
   }
   const now = Date.now()
   const iso = ms => new Date(now + ms).toISOString()
@@ -68,6 +70,28 @@
     return new Response('', { status: 404 })
   }
   if (q.get('dark') === '1') document.documentElement.setAttribute('data-mode', 'dark')
+  // Extra room under the message box, for the Below position.
+  if (q.get('pb')) {
+    const s = document.createElement('style')
+    s.textContent = '.wrap { padding-bottom: ' + Number(q.get('pb')) + 'px !important; }'
+    document.head.append(s)
+  }
+  // For the all-positions picture: `nogauge` draws the page without a gauge,
+  // `ghost` draws only the gauge over a see-through page, laid out as usual.
+  if (q.get('nogauge') === '1' || q.get('ghost') === '1') {
+    const s = document.createElement('style')
+    s.textContent =
+      q.get('nogauge') === '1'
+        ? '#um-usage-meter { display: none !important; }'
+        : 'html, body { background: transparent !important; } body * { visibility: hidden !important; } #um-usage-meter, #um-usage-meter * { visibility: visible !important; } #um-usage-meter .um-tip { visibility: hidden !important; }'
+    document.head.append(s)
+  }
+  // Hide the empty caption area (used by the small views of positions.html).
+  if (q.get('nocap') === '1') {
+    const s = document.createElement('style')
+    s.textContent = '.caption { display: none !important; }'
+    document.head.append(s)
+  }
   // A stand-in for claude.ai's chat title bar, for checking floating positions.
   if (q.get('hdr') === '1') {
     addEventListener('DOMContentLoaded', () => {

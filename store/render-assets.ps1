@@ -45,6 +45,7 @@ $shots = @(
   @{ out = 'screenshot-1-gauge.png'; size = '1280,800'; url = "/chat/00000000-0000-4000-8000-000000000001?h=Your Claude limits, at a glance&s=5-hour and weekly usage, reset times and chat capacity, right above the message box." },
   @{ out = 'screenshot-2-details.png'; size = '1280,800'; url = "/chat/00000000-0000-4000-8000-000000000001?dark=1&expanded=1&advanced=1&five=83&w=820&z=1.05&h=Details when you want them&s=Weekly breakdown, Advanced estimates, colors and layout. Light and dark." },
   @{ out = 'screenshot-3-popup-settings.png'; size = '1280,800'; url = '/demo/extras.html' },
+  @{ out = 'screenshot-5-positions-overview.png'; size = '1280,800'; url = '/demo/positions-overview.html' },
   @{ out = 'promo-440x280.png'; size = '440,280'; url = '/demo/promo.html' }
 )
 $profile = Join-Path $env:TEMP "usage-gauge-render-$PID"
@@ -54,7 +55,7 @@ try {
     $url = "http://localhost:$port" + ($s.url -replace ' ', '%20')
     Start-Process -FilePath $edge -Wait -WindowStyle Hidden -ArgumentList @(
       '--headless=new', '--disable-gpu', '--no-first-run', '--hide-scrollbars', '--force-device-scale-factor=1',
-      "--user-data-dir=$profile", "--window-size=$($s.size)", '--virtual-time-budget=4000', "--screenshot=$target", $url)
+      "--user-data-dir=$profile", "--window-size=$($s.size)", '--virtual-time-budget=6000', "--screenshot=$target", $url)
     "{0}: {1}" -f $s.out, (Test-Path $target)
   }
 } finally {
