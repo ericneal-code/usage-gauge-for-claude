@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+      }
+      body {
+        font: 15px/1.5 system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        background: #f5f4ef;
+        color: #1f1e1d;
+      }
+      .caption {
+        padding: 46px 0 26px;
+        text-align: center;
+      }
+      .caption h1 {
+        margin: 0;
+        font-size: 34px;
+        font-weight: 650;
+        letter-spacing: -0.01em;
+      }
+      .caption p {
+        margin: 8px 0 0;
+        font-size: 18px;
+        opacity: 0.7;
+      }
+      .row {
+        display: flex;
+        justify-content: center;
+        align-items: flex-start;
+        gap: 36px;
+      }
+      iframe {
+        border: 0;
+        border-radius: 14px;
+        background: #fff;
+        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.12), 0 0 0 1px rgba(31, 30, 29, 0.1);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="caption">
+      <h1>Check from the toolbar. Make it yours.</h1>
+      <p>Your percentage on the icon, a quick pop-up, and a setting for every detail.</p>
+    </div>
+    <div class="row">
+      <iframe src="/ext/popup.html" width="352" height="320" title="Pop-up"></iframe>
+      <iframe src="/ext/options.html" width="660" height="590" title="Settings" scrolling="no"></iframe>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Usage Gauge for Claude</title>
+    <link rel="stylesheet" href="pages.css" />
+  </head>
+  <body class="popup">
+    <main>
+      <h1>Usage</h1>
+      <div id="tiles" class="tiles" aria-live="polite"></div>
+      <div id="bar" class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div class="fill"></div></div>
+      <div id="breakdown" class="breakdown"></div>
+      <p id="status" class="muted"></p>
+      <div class="actions">
+        <button id="refresh" type="button">Refresh</button>
+        <a id="open" class="button" href="https://claude.ai/new" target="_blank" rel="noopener">Open claude.ai</a>
+        <button id="settings" type="button">Settings</button>
+      </div>
+      <p class="fineprint">Not made by or affiliated with Anthropic.</p>
+    </main>
+    <script src="shared.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>

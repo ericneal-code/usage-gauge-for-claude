@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Usage Gauge demo</title>
+    <script src="/demo/shim.js"></script>
+    <link rel="stylesheet" href="/ext/content.css" />
+    <style>
+      :root {
+        --bg-000: 0 0% 100%;
+        --text-100: 30 4% 9%;
+        --text-400: 40 3% 44%;
+        --border-300: 30 4% 12%;
+        --bg-300: 45 18% 93%;
+        --bg-400: 45 14% 89%;
+      }
+      html[data-mode='dark'] {
+        --bg-000: 60 2% 18%;
+        --text-100: 48 33% 97%;
+        --text-400: 45 6% 64%;
+        --border-300: 48 33% 97%;
+        --bg-300: 60 2% 23%;
+        --bg-400: 60 2% 27%;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+      }
+      body {
+        font: 15px/1.5 system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        background: #f5f4ef;
+        color: #1f1e1d;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+      html[data-mode='dark'] body {
+        background: #262624;
+        color: #faf9f5;
+      }
+      .caption {
+        width: 100%;
+        padding: 46px 0 8px;
+        text-align: center;
+      }
+      .caption h1 {
+        margin: 0;
+        font-size: 34px;
+        font-weight: 650;
+        letter-spacing: -0.01em;
+      }
+      .caption p {
+        margin: 8px 0 0;
+        font-size: 18px;
+        opacity: 0.7;
+      }
+      .stage {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        zoom: var(--z, 1.3);
+      }
+      .chat {
+        width: var(--w, 760px);
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        gap: 14px;
+        padding-bottom: 6px;
+      }
+      .bubble {
+        align-self: flex-end;
+        background: rgba(128, 128, 128, 0.14);
+        border-radius: 16px;
+        padding: 12px 16px;
+        max-width: 70%;
+      }
+      .reply {
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+      }
+      .line {
+        height: 11px;
+        border-radius: 6px;
+        background: rgba(128, 128, 128, 0.2);
+      }
+      .wrap {
+        width: var(--w, 760px);
+        padding-bottom: 28px;
+      }
+      fieldset {
+        border: 0;
+        margin: 0;
+        padding: 0;
+      }
+      .box {
+        background: hsl(var(--bg-000));
+        border-radius: 18px;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06), 0 0 0 1px rgba(31, 30, 29, 0.12);
+        padding: 16px 18px 46px;
+        color: rgba(128, 128, 128, 1);
+      }
+      /* Demo only: no keyboard-focus ring in the screenshots. */
+      #um-usage-meter button:focus-visible {
+        outline: none;
+      }
+      html[data-mode='dark'] .box {
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(250, 249, 245, 0.12);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="caption"><h1 id="h"></h1><p id="s"></p></div>
+    <div class="stage">
+    <div class="chat">
+      <div class="bubble">Summarise the feedback from the beta testers.</div>
+      <div class="reply">
+        <div class="line" style="width: 88%"></div>
+        <div class="line" style="width: 94%"></div>
+        <div class="line" style="width: 72%"></div>
+      </div>
+      <div class="bubble">Can you help me plan the rollout schedule?</div>
+      <div class="reply">
+        <div class="line" style="width: 92%"></div>
+        <div class="line" style="width: 86%"></div>
+        <div class="line" style="width: 95%"></div>
+        <div class="line" style="width: 60%"></div>
+      </div>
+    </div>
+    <div class="wrap">
+      <fieldset>
+        <div class="box"><div contenteditable="true" class="ProseMirror" style="outline: none">Reply…</div></div>
+      </fieldset>
+    </div>
+    </div>
+    <script>
+      const q = new URLSearchParams(location.search)
+      document.getElementById('h').textContent = q.get('h') || ''
+      document.getElementById('s').textContent = q.get('s') || ''
+      if (q.get('w')) document.documentElement.style.setProperty('--w', q.get('w') + 'px')
+      if (q.get('z')) document.documentElement.style.setProperty('--z', q.get('z'))
+    </script>
+    <script src="/ext/shared.js"></script>
+    <script src="/ext/content.js"></script>
+    <script>
+      // Open the details view for the screenshots that show it.
+      if (q.get('expanded') === '1') {
+        setTimeout(() => document.querySelector('#um-usage-meter [data-role="grow"]')?.click(), 400)
+        setTimeout(() => document.activeElement?.blur(), 2500)
+      }
+    </script>
+  </body>
+</html>

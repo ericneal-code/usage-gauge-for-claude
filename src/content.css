@@ -1,0 +1,282 @@
+/* Usage gauge strip above the claude.ai message box. Colours come from
+   claude.ai's own theme variables (HSL triples such as "0 0% 97%"), so the
+   strip follows its light and dark modes; each has a fallback in case
+   claude.ai renames them. Only the bar and warnings use the chosen palette. */
+
+#um-usage-meter {
+  --um-surface: hsl(var(--bg-000, 0 0% 100%));
+  --um-text: hsl(var(--text-100, 0 0% 7%));
+  --um-muted: hsl(var(--text-400, 0 0% 47%));
+  --um-line: hsl(var(--border-300, 0 0% 12%) / 0.15);
+  --um-ring: hsl(var(--border-300, 0 0% 12%) / 0.12);
+  --um-hover: hsl(var(--bg-300, 0 0% 94%));
+  --um-track: hsl(var(--bg-400, 0 0% 90%));
+  --um-focus: hsl(var(--accent-100, 213 71% 47%));
+  --um-notice: hsl(var(--warning-100, 39 97% 35%));
+  container-type: inline-size;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0 0 8px;
+  padding: 10px 12px 10px;
+  border-radius: 14px;
+  background: var(--um-surface);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05), 0 0 0 1px var(--um-ring);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.3;
+  color: var(--um-text);
+}
+
+html[data-mode='dark'] #um-usage-meter {
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25), 0 0 0 1px var(--um-ring);
+}
+
+#um-usage-meter * {
+  box-sizing: border-box;
+}
+
+#um-usage-meter.um-minimized {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+}
+
+#um-usage-meter .um-row {
+  display: flex;
+  align-items: stretch;
+  margin-bottom: 10px;
+}
+
+/* One row of tiles sharing the width evenly, as in the Code tab version.
+   Nothing is cut off: when a tile is narrow its label and grey detail wrap
+   onto another line inside the tile instead. Each tile after the first draws
+   its divider on its left. */
+#um-usage-meter .um-tiles {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+}
+
+#um-usage-meter .um-cell {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 10px;
+  border-left: 1px solid var(--um-line);
+  overflow-wrap: anywhere;
+}
+
+#um-usage-meter .um-cell:first-child {
+  padding-left: 4px;
+  border-left: 0;
+}
+
+#um-usage-meter .um-label {
+  font-size: 12px;
+  color: var(--um-muted);
+  line-height: 1.25;
+  overflow-wrap: normal;
+}
+
+#um-usage-meter .um-value-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 6px;
+  row-gap: 0;
+}
+
+#um-usage-meter .um-value {
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+#um-usage-meter .um-unit {
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--um-muted);
+}
+
+#um-usage-meter .um-controls {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 2px;
+  margin-left: 4px;
+  padding-left: 8px;
+  border-left: 1px solid var(--um-line);
+}
+
+#um-usage-meter button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+#um-usage-meter button:focus-visible {
+  outline: 2px solid var(--um-focus);
+  outline-offset: 1px;
+}
+
+#um-usage-meter .um-icon {
+  width: 24px;
+  height: 22px;
+  padding: 0;
+  font-size: 15px;
+  line-height: 22px;
+  border-radius: 6px;
+  color: var(--um-muted);
+}
+
+#um-usage-meter .um-icon:hover,
+#um-usage-meter .um-text-btn:hover,
+#um-usage-meter .um-pick:hover,
+#um-usage-meter .um-slot:hover {
+  background: var(--um-hover);
+  color: var(--um-text);
+}
+
+#um-usage-meter .um-bar {
+  flex: 1 1 auto;
+  width: 100%;
+  border-radius: 999px;
+  background: var(--um-track);
+  overflow: hidden;
+}
+
+#um-usage-meter .um-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.4s ease, background-color 0.4s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #um-usage-meter .um-bar-fill {
+    transition: none;
+  }
+}
+
+#um-usage-meter .um-notice {
+  margin: -2px 4px 10px;
+  font-size: 12px;
+  color: var(--um-notice);
+}
+
+#um-usage-meter .um-details,
+#um-usage-meter .um-arrange {
+  padding: 2px 4px 10px;
+  border-top: 1px solid var(--um-line);
+  margin-bottom: 4px;
+}
+
+#um-usage-meter .um-options,
+#um-usage-meter .um-breakdown,
+#um-usage-meter .um-arrange-head,
+#um-usage-meter .um-arrange-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+  padding-top: 8px;
+}
+
+#um-usage-meter .um-breakdown {
+  gap: 6px 10px;
+}
+
+#um-usage-meter .um-arrange-row {
+  gap: 6px 8px;
+}
+
+#um-usage-meter .um-opt-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+#um-usage-meter .um-opt-title,
+#um-usage-meter .um-note {
+  font-size: 12px;
+  color: var(--um-muted);
+}
+
+#um-usage-meter .um-opt-title {
+  margin-right: 4px;
+}
+
+#um-usage-meter .um-note {
+  padding-top: 8px;
+}
+
+#um-usage-meter .um-arrange-head .um-note {
+  padding-top: 0;
+}
+
+#um-usage-meter .um-chip {
+  font-size: 12px;
+  color: var(--um-muted);
+}
+
+#um-usage-meter .um-chip strong {
+  color: var(--um-text);
+  font-weight: 600;
+}
+
+#um-usage-meter .um-text-btn,
+#um-usage-meter .um-pick,
+#um-usage-meter .um-slot {
+  padding: 3px 8px;
+  border-radius: 7px;
+  font-size: 12px;
+  color: var(--um-muted);
+}
+
+#um-usage-meter .um-selected,
+#um-usage-meter .um-strong {
+  color: var(--um-text);
+  background: var(--um-hover);
+  font-weight: 600;
+}
+
+#um-usage-meter .um-arrange-tile {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  border: 1px solid var(--um-line);
+  border-radius: 9px;
+  padding: 1px;
+}
+
+#um-usage-meter .um-pick {
+  color: var(--um-text);
+  font-weight: 500;
+}
+
+#um-usage-meter .um-picked {
+  background: var(--um-hover);
+}
+
+#um-usage-meter .um-dim {
+  color: var(--um-muted);
+  font-weight: 400;
+}
+
+#um-usage-meter .um-slot {
+  font-weight: 700;
+  color: hsl(var(--accent-brand, 15 63% 60%));
+}
+
+#um-usage-meter .um-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

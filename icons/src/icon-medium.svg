@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- Usage Gauge icon, medium (32 px): heavier strokes so the dial survives the scale-down. -->
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="#D97757"/>
+  <path d="M28 86 A36 36 0 0 1 100 86" fill="none" stroke="#F3C9B8" stroke-opacity="0.55" stroke-width="16" stroke-linecap="round"/>
+  <path d="M28 86 A36 36 0 0 1 82 54.8" fill="none" stroke="#FAF9F5" stroke-width="16" stroke-linecap="round"/>
+  <line x1="64" y1="86" x2="85" y2="60" stroke="#FAF9F5" stroke-width="10" stroke-linecap="round"/>
+  <circle cx="64" cy="86" r="10" fill="#FAF9F5"/>
+</svg>

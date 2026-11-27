@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- Usage Gauge icon, small (16 px): one solid arc and a thick needle, filling more of the tile. -->
+  <rect x="0" y="0" width="128" height="128" rx="26" fill="#D97757"/>
+  <path d="M22 90 A42 42 0 0 1 106 90" fill="none" stroke="#FAF9F5" stroke-width="20" stroke-linecap="round"/>
+  <line x1="64" y1="90" x2="88" y2="60" stroke="#FAF9F5" stroke-width="16" stroke-linecap="round"/>
+</svg>

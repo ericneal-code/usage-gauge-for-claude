@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Usage Gauge for Claude – Settings</title>
+    <link rel="stylesheet" href="pages.css" />
+  </head>
+  <body class="options">
+    <main>
+      <h1>Usage Gauge for Claude</h1>
+      <p class="muted">Not made by or affiliated with Anthropic. Changes save as you make them.</p>
+
+      <section aria-labelledby="h-bar">
+        <h2 id="h-bar">Bar</h2>
+        <fieldset>
+          <legend>Bar shows</legend>
+          <label><input type="radio" name="source" value="five_hour" /> 5-hour limit</label>
+          <label><input type="radio" name="source" value="seven_day" /> Weekly limit</label>
+          <label><input type="radio" name="source" value="chat" /> Chat capacity</label>
+        </fieldset>
+        <fieldset>
+          <legend>Thickness</legend>
+          <label><input type="radio" name="thickness" value="thin" /> Thin</label>
+          <label><input type="radio" name="thickness" value="medium" /> Medium</label>
+          <label><input type="radio" name="thickness" value="thick" /> Thick</label>
+        </fieldset>
+      </section>
+
+      <section aria-labelledby="h-colours">
+        <h2 id="h-colours">Colours</h2>
+        <fieldset id="palettes">
+          <legend>Palette</legend>
+        </fieldset>
+        <fieldset id="custom" aria-describedby="custom-help">
+          <legend>Custom colours</legend>
+          <p id="custom-help" class="muted">Used when the palette is Custom.</p>
+          <label>Start <input type="color" id="c0" /></label>
+          <label>Middle <input type="color" id="c1" /></label>
+          <label>End <input type="color" id="c2" /></label>
+        </fieldset>
+        <label class="row">
+          Start blending at <output id="blendOut" for="blendStart"></output>%
+          <input type="range" id="blendStart" min="0" max="90" step="5" />
+        </label>
+        <div id="preview" class="preview" aria-label="Preview of the bar from 0 to 100 percent"></div>
+      </section>
+
+      <section aria-labelledby="h-advanced">
+        <h2 id="h-advanced">Advanced</h2>
+        <label class="check"><input type="checkbox" id="advanced" /> Advanced mode</label>
+        <p class="muted">
+          Adds Session, Speed and Cost tiles for the open chat, plus a row of chat details.
+          These are estimates from the conversation's text: claude.ai doesn't report token counts, and your plan isn't
+          billed per token.
+        </p>
+      </section>
+
+      <section aria-labelledby="h-check">
+        <h2 id="h-check">Check rate</h2>
+        <fieldset>
+          <legend>Check usage and the open chat every</legend>
+          <label><input type="radio" name="checkMinutes" value="1" /> 1 minute</label>
+          <label><input type="radio" name="checkMinutes" value="2" /> 2 minutes</label>
+          <label><input type="radio" name="checkMinutes" value="5" /> 5 minutes</label>
+          <label><input type="radio" name="checkMinutes" value="10" /> 10 minutes</label>
+          <label><input type="radio" name="checkMinutes" value="15" /> 15 minutes</label>
+        </fieldset>
+        <p class="muted">
+          The gauge also updates when you send a message or switch chats, and pauses while its tab is in the background.
+          Without a claude.ai tab open, the toolbar badge checks at most every 5 minutes.
+        </p>
+      </section>
+
+      <section aria-labelledby="h-toolbar">
+        <h2 id="h-toolbar">Toolbar and alerts</h2>
+        <label class="check"><input type="checkbox" id="showBadge" /> Show the percentage on the toolbar icon</label>
+        <label class="check"><input type="checkbox" id="alertsOn" /> Notify me when a limit passes</label>
+        <label class="row">
+          Alert at <output id="alertOut" for="alertAt"></output>%
+          <input type="range" id="alertAt" min="50" max="100" step="5" />
+        </label>
+      </section>
+
+      <section aria-labelledby="h-layout">
+        <h2 id="h-layout">Layout</h2>
+        <p class="muted">Reorder or hide tiles from the meter itself: open its details (+), then Arrange tiles.</p>
+        <button id="resetLayout" type="button">Reset tile order</button>
+        <button id="resetAll" type="button">Reset all settings</button>
+      </section>
+
+      <p class="fineprint">
+        Your settings stay in this browser. The add-on reads your usage from claude.ai with your own sign-in and sends
+        nothing anywhere else.
+      </p>
+    </main>
+    <script src="shared.js"></script>
+    <script src="options.js"></script>
+  </body>
+</html>

@@ -1,0 +1,703 @@
+// Usage Gauge for Claude: a strip above the message box showing
+// your 5-hour and weekly usage limits, an estimate of how long this chat is,
+// and a coloured bar. Uses shared.js (globalThis.UM), loaded before it.
+//
+// Data comes from the endpoints claude.ai's own pages use, with your existing
+// sign-in. They are not a public API: when claude.ai answers in a way this
+// version does not recognise, the meter says so instead of guessing, and it
+// never touches anything on the page but its own strip.
+
+;(() => {
+  'use strict'
+
+  const UM = globalThis.UM
+  if (!UM || document.getElementById('um-usage-meter')) return
+
+  const { api } = UM
+  // Firefox content scripts fetch as the extension unless they use the page's fetch.
+  // eslint-disable-next-line no-undef
+  const pageFetch = typeof content !== 'undefined' && content.fetch ? content.fetch.bind(content) : fetch.bind(window)
+
+  const ROOT_ID = 'um-usage-meter'
+  const DEFAULT_WINDOW = 200_000
+  const CHARS_PER_TOKEN = 4
+
+  // ---- state ---------------------------------------------------------------
+
+  let settings = UM.normalizeSettings(null)
+  let usage = null
+  let status = 'loading' // loading | ok | signed_out | unavailable
+  let chat = null
+  let orgId = null
+  let isExpanded = false
+  let arrange = { isOn: false, picked: null }
+  let liveMessage = ''
+
+  const save = patch => {
+    settings = UM.normalizeSettings({ ...settings, ...patch })
+    render()
+    UM.saveSettings(settings)
+  }
+
+  // ---- data ----------------------------------------------------------------
+
+  const refreshUsage = async () => {
+    const result = await UM.fetchUsage(pageFetch, orgId || UM.orgFromCookie(document.cookie))
+    status = result.status
+    if (result.orgId) orgId = result.orgId
+    usage = result.status === 'ok' ? result.usage : null
+    render()
+    // Hand the reading to the background script for the toolbar badge and alerts.
+    try {
+      api.runtime.sendMessage({ type: 'usage', status, usage, orgId, at: Date.now() })
+    } catch {
+      // Background unavailable (reloading): the next reading tries again.
+    }
+  }
+
+  const conversationId = () => {
+    const m = location.pathname.match(/\/chat\/([0-9a-f-]{36})/i)
+    return m ? m[1] : null
+  }
+
+  /** Characters in one message, attachments' extracted text included. */
+  const messageChars = msg => {
+    let n = 0
+    if (typeof msg.text === 'string') n += msg.text.length
+    for (const block of msg.content || []) {
+      if (typeof block.text === 'string') n += block.text.length
+      if (typeof block.thinking === 'string') n += block.thinking.length
+      if (block.input) n += JSON.stringify(block.input).length
+      if (Array.isArray(block.content)) {
+        for (const inner of block.content) if (inner && typeof inner.text === 'string') n += inner.text.length
+      }
+    }
+    for (const a of msg.attachments || []) {
+      if (typeof a.extracted_content === 'string') n += a.extracted_content.length
+    }
+    return n
+  }
+
+  /** When a reply streamed: its earliest block start to its latest block end, in seconds. */
+  const replySeconds = msg => {
+    let start = Infinity
+    let stop = -Infinity
+    for (const block of msg.content || []) {
+      const a = Date.parse(block.start_timestamp)
+      const b = Date.parse(block.stop_timestamp)
+      if (Number.isFinite(a)) start = Math.min(start, a)
+      if (Number.isFinite(b)) stop = Math.max(stop, b)
+    }
+    return stop > start ? (stop - start) / 1000 : null
+  }
+
+  /**
+   * Everything the meter estimates about one chat, from its messages: its
+   * length now, and per reply what the model read (the whole chat so far)
+   * and wrote. Cost prices that at the chat model's API rates as prompt
+   * caching would: earlier context at the cache-read rate, new text at the
+   * cache-write rate, the reply at the output rate. Tokens are characters
+   * divided by four; hidden reasoning claude.ai does not return is not counted.
+   */
+  const chatStats = c => {
+    const messages = (Array.isArray(c.chat_messages) ? c.chat_messages : [])
+      .slice()
+      .sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
+    const price = UM.priceFor(c.model)
+    let context = 0
+    let pending = 0
+    let turns = 0
+    let read = 0
+    let written = 0
+    let cost = 0
+    let lastSpeed = null
+    let speedTokens = 0
+    let speedSeconds = 0
+    for (const m of messages) {
+      const tokens = messageChars(m) / CHARS_PER_TOKEN
+      if (m.sender !== 'assistant') {
+        pending += tokens
+        continue
+      }
+      turns += 1
+      read += context + pending
+      written += tokens
+      if (price) cost += (context * price.cacheRead + pending * price.cacheWrite + tokens * price.output) / 1e6
+      context += pending + tokens
+      pending = 0
+      const secs = replySeconds(m)
+      if (secs && secs >= 0.5 && tokens >= 20) {
+        lastSpeed = tokens / secs
+        speedTokens += tokens
+        speedSeconds += secs
+      }
+    }
+    context += pending
+    return {
+      tokens: Math.round(context),
+      window: DEFAULT_WINDOW,
+      messages: messages.length,
+      model: typeof c.model === 'string' ? c.model : null,
+      turns,
+      read: Math.round(read),
+      written: Math.round(written),
+      cost: price ? cost : null,
+      lastSpeed,
+      avgSpeed: speedSeconds > 0 ? speedTokens / speedSeconds : null,
+    }
+  }
+
+  const refreshChat = async () => {
+    const id = conversationId()
+    if (!id || !orgId) {
+      chat = null
+      render()
+      return
+    }
+    try {
+      const res = await pageFetch(
+        `/api/organizations/${orgId}/chat_conversations/${id}?tree=False&rendering_mode=messages&render_all_tools=true`,
+        { credentials: 'include', headers: { accept: 'application/json' } },
+      )
+      if (!res.ok) throw new Error(String(res.status))
+      chat = chatStats(await res.json())
+    } catch {
+      chat = null
+    }
+    render()
+  }
+
+  // ---- tiles ---------------------------------------------------------------
+
+  /** A number's colour: plain until 70%, then the palette's middle, then its end from 90%. */
+  const alertColor = pct => {
+    if (pct === undefined || pct < 70) return ''
+    const [, middle, end] = UM.paletteColors(settings)
+    return pct >= 90 ? end : middle
+  }
+
+  const chatPercent = () => (chat ? (chat.tokens / chat.window) * 100 : undefined)
+
+  const tiles = () => {
+    const five = usage && usage.five_hour
+    const week = usage && usage.seven_day
+    const dash = status === 'loading' ? '…' : '—'
+    const rawChat = chatPercent()
+    const chatPct = rawChat === undefined ? undefined : Math.min(100, Math.round(rawChat))
+    return [
+      {
+        key: 'five_hour',
+        label: '5-hour limit',
+        value: five ? `${Math.round(five.pct)}%` : dash,
+        unit: five ? UM.resetIn(five.resetsAt) : '',
+        color: five ? alertColor(five.pct) : '',
+      },
+      {
+        key: 'seven_day',
+        label: 'Weekly limit',
+        value: week ? `${Math.round(week.pct)}%` : dash,
+        unit: week ? UM.resetIn(week.resetsAt) : '',
+        color: week ? alertColor(week.pct) : '',
+      },
+      {
+        key: 'chat',
+        label: 'Chat capacity',
+        // Past the window, claude.ai summarises or trims older parts, so the
+        // estimate stops meaning a share and just says it is full.
+        value: chat ? (rawChat > 100 ? '100%+' : `${chatPct}%`) : '—',
+        unit: chat
+          ? rawChat > 100
+            ? `${UM.fmt(chat.tokens)} tokens`
+            : `${UM.fmt(chat.tokens)} / ${UM.fmt(chat.window)}`
+          : '',
+        color: alertColor(chatPct),
+      },
+      { key: 'messages', label: 'Messages', value: chat ? String(chat.messages) : '—', unit: '' },
+      ...(settings.advanced ? advancedTiles() : []),
+    ]
+  }
+
+  /**
+   * Advanced mode's tiles, named as in the Code tab version: Session (tokens
+   * read and written across the chat), Speed (output tokens per minute, last
+   * reply) and Cost (at API prices). Estimates from the chat's own messages.
+   */
+  const advancedTiles = () => {
+    const perSecond = chat && (chat.lastSpeed ?? chat.avgSpeed)
+    return [
+      {
+        key: 'processed',
+        label: 'Session',
+        value: chat ? UM.fmt(chat.read + chat.written) : '—',
+        unit: chat ? 'tokens' : '',
+      },
+      {
+        key: 'speed',
+        label: 'Speed',
+        value: perSecond ? UM.fmt(perSecond * 60) : '—',
+        unit: perSecond ? '/min' : '',
+      },
+      {
+        key: 'cost',
+        label: 'Cost',
+        value: chat && chat.cost !== null ? `$${chat.cost < 10 ? chat.cost.toFixed(2) : Math.round(chat.cost)}` : '—',
+        unit: chat && chat.cost !== null ? 'est.' : '',
+      },
+    ]
+  }
+
+  /** Advanced mode's extra details row, in the Code tab version's terms. */
+  const advancedDetails = () => {
+    if (!settings.advanced || !chat) return null
+    const chip = (name, value) => el('span', { class: 'um-chip' }, `${name} `, el('strong', {}, value))
+    return el(
+      'div',
+      { class: 'um-breakdown' },
+      el('span', { class: 'um-opt-title' }, 'This chat'),
+      chip('Model', chat.model ? UM.modelName(chat.model) : '—'),
+      chip('Input', UM.fmt(chat.read)),
+      chip('Output', UM.fmt(chat.written)),
+      chip('Requests', String(chat.turns)),
+      chip('Speed', chat.avgSpeed ? `${UM.fmt(chat.avgSpeed * 60)} /min` : '—'),
+      chip('Cost', chat.cost !== null ? `$${chat.cost.toFixed(2)} est.` : '—'),
+    )
+  }
+
+  const ordered = (list, order) => {
+    const byKey = new Map(list.map(t => [t.key, t]))
+    const first = order.filter(k => byKey.has(k)).map(k => byKey.get(k))
+    return [...first, ...list.filter(t => !order.includes(t.key))]
+  }
+
+  const moveTo = (keys, key, slot) => {
+    const from = keys.indexOf(key)
+    if (from < 0) return keys
+    const rest = keys.filter(k => k !== key)
+    const at = from < slot ? slot - 1 : slot
+    return [...rest.slice(0, at), key, ...rest.slice(at)]
+  }
+
+  /** What the bar tracks; a limit this account does not report falls back to chat capacity. */
+  const barReading = () => {
+    if (settings.source !== 'chat') {
+      const w = usage && usage[settings.source]
+      if (w) return { pct: w.pct, label: UM.SOURCES[settings.source] }
+    }
+    const c = chatPercent()
+    return { pct: c === undefined ? 0 : Math.min(100, c), label: UM.SOURCES.chat }
+  }
+
+  // ---- drawing -------------------------------------------------------------
+
+  const el = (tag, props = {}, ...children) => {
+    const node = document.createElement(tag)
+    for (const [k, v] of Object.entries(props)) {
+      if (v === undefined || v === null || v === false) continue
+      if (k.startsWith('on')) node.addEventListener(k.slice(2), v)
+      else if (k === 'style') Object.assign(node.style, v)
+      else node.setAttribute(k, v === true ? '' : String(v))
+    }
+    for (const c of children.flat()) {
+      if (c === null || c === undefined || c === false) continue
+      node.append(c instanceof Node ? c : document.createTextNode(String(c)))
+    }
+    return node
+  }
+
+  const bar = height => {
+    const { pct, label } = barReading()
+    const shown = UM.clamp(pct, 0, 100)
+    return el(
+      'div',
+      {
+        class: 'um-bar',
+        style: { height: `${height}px` },
+        role: 'progressbar',
+        'aria-label': label,
+        'aria-valuemin': 0,
+        'aria-valuemax': 100,
+        'aria-valuenow': Math.round(shown),
+      },
+      el('div', { class: 'um-bar-fill', style: { width: `${shown}%`, background: UM.blendColor(shown, settings) } }),
+    )
+  }
+
+  const cell = t =>
+    el(
+      'div',
+      { class: 'um-cell' },
+      el('div', { class: 'um-label' }, t.label),
+      el(
+        'div',
+        { class: 'um-value-row' },
+        el('span', { class: 'um-value', style: t.color ? { color: t.color } : {} }, t.value),
+        t.unit ? el('span', { class: 'um-unit' }, t.unit) : null,
+      ),
+    )
+
+  const iconButton = (label, title, onclick, extra = {}) =>
+    el('button', { type: 'button', class: 'um-icon', title, 'aria-label': title, onclick, ...extra }, label)
+
+  const textButton = (label, onclick, extra = {}) =>
+    el('button', { type: 'button', class: 'um-text-btn', onclick, ...extra }, label)
+
+  const optionGroup = (title, choices, current, onPick) =>
+    el(
+      'div',
+      { class: 'um-opt-group', role: 'group', 'aria-label': title },
+      el('span', { class: 'um-opt-title' }, title),
+      choices.map(([value, label]) =>
+        textButton(label, () => onPick(value), {
+          class: `um-text-btn ${value === current ? 'um-selected' : ''}`,
+          'aria-pressed': value === current ? 'true' : 'false',
+        }),
+      ),
+    )
+
+  const notice = () => {
+    if (status === 'signed_out') return el('div', { class: 'um-notice' }, 'Sign in to claude.ai to see your usage.')
+    if (status === 'unavailable') {
+      return el(
+        'div',
+        { class: 'um-notice' },
+        'Usage is unavailable right now. claude.ai may have changed how it reports usage; the meter keeps retrying.',
+      )
+    }
+    return null
+  }
+
+  const breakdown = () => {
+    const rows = (usage && usage.breakdown) || []
+    if (!rows.length) return null
+    return el(
+      'div',
+      { class: 'um-breakdown' },
+      el('span', { class: 'um-opt-title' }, 'This week'),
+      rows.map(r => el('span', { class: 'um-chip' }, `${r.name} `, el('strong', {}, `${Math.round(r.pct)}%`))),
+    )
+  }
+
+  const arrangePanel = all => {
+    const keys = all.map(t => t.key)
+    const slot = i =>
+      arrange.picked === null
+        ? null
+        : el(
+            'button',
+            {
+              type: 'button',
+              class: 'um-slot',
+              title: i < all.length ? `Move before ${all[i].label}` : 'Move to the end',
+              'aria-label': i < all.length ? `Move before ${all[i].label}` : 'Move to the end',
+              onclick: () => {
+                const picked = arrange.picked
+                const name = all.find(t => t.key === picked)?.label
+                arrange = { ...arrange, picked: null }
+                liveMessage = `${name} moved.`
+                save({ order: moveTo(keys, picked, i) })
+                focusLater('.um-pick')
+              },
+            },
+            '↓',
+          )
+    const tile = t => {
+      const isHiddenTile = settings.hidden.includes(t.key)
+      const isPicked = arrange.picked === t.key
+      return el(
+        'span',
+        { class: 'um-arrange-tile' },
+        el(
+          'button',
+          {
+            type: 'button',
+            class: `um-pick ${isPicked ? 'um-picked' : ''} ${isHiddenTile ? 'um-dim' : ''}`,
+            'aria-pressed': isPicked ? 'true' : 'false',
+            'data-key': t.key,
+            onclick: () => {
+              arrange = { ...arrange, picked: isPicked ? null : t.key }
+              liveMessage = isPicked ? `${t.label} put back.` : `${t.label} picked up. Choose where it goes.`
+              render()
+              focusLater(isPicked ? `.um-pick[data-key="${t.key}"]` : '.um-slot')
+            },
+          },
+          `${isPicked ? '◆ ' : ''}${t.label}${isHiddenTile ? ' (hidden)' : ''}`,
+        ),
+        textButton(
+          isHiddenTile ? 'Show' : 'Hide',
+          () =>
+            save({
+              hidden: isHiddenTile ? settings.hidden.filter(k => k !== t.key) : [...settings.hidden, t.key],
+            }),
+          { 'aria-label': `${isHiddenTile ? 'Show' : 'Hide'} ${t.label}` },
+        ),
+      )
+    }
+    return el(
+      'div',
+      { class: 'um-arrange' },
+      el(
+        'div',
+        { class: 'um-arrange-head' },
+        el(
+          'span',
+          { class: 'um-note' },
+          arrange.picked === null
+            ? 'Click a tile to pick it up. Hide removes it from the row.'
+            : 'Now click ↓ where it should go, or the tile again to put it back.',
+        ),
+        textButton('Reset', () => {
+          arrange = { ...arrange, picked: null }
+          save({ order: [], hidden: [] })
+        }),
+        textButton(
+          'Done',
+          () => {
+            arrange = { isOn: false, picked: null }
+            render()
+            focusLater('.um-icon[data-role="shrink"]')
+          },
+          { class: 'um-text-btn um-strong' },
+        ),
+      ),
+      el('div', { class: 'um-arrange-row' }, all.flatMap((t, i) => [slot(i), tile(t)]), slot(all.length)),
+    )
+  }
+
+  const build = () => {
+    const [full, mini] = UM.THICKNESS[settings.thickness]
+    const live = el('span', { class: 'um-sr', role: 'status', 'aria-live': 'polite' }, liveMessage)
+
+    // Three sizes: thin bar, tiles, tiles with details. + always grows one
+    // step and − always shrinks one; each shows only where it can act.
+    const grow = () => {
+      if (settings.isMinimized) save({ isMinimized: false })
+      else {
+        isExpanded = true
+        render()
+      }
+      focusLater('.um-icon[data-role="grow"], .um-icon[data-role="shrink"]')
+    }
+    const shrink = () => {
+      if (isExpanded) {
+        isExpanded = false
+        arrange = { isOn: false, picked: null }
+        render()
+      } else save({ isMinimized: true })
+      focusLater('.um-icon[data-role="shrink"], .um-icon[data-role="grow"]')
+    }
+
+    if (settings.isMinimized) {
+      return el(
+        'section',
+        { id: ROOT_ID, class: 'um-root um-minimized', 'aria-label': 'Usage gauge (minimized)' },
+        bar(mini),
+        iconButton('+', 'Show the usage gauge', grow, { 'data-role': 'grow' }),
+        live,
+      )
+    }
+
+    const all = ordered(tiles(), settings.order)
+    const shown = all.filter(t => !settings.hidden.includes(t.key))
+
+    const row = el(
+      'div',
+      { class: 'um-row' },
+      el('div', { class: 'um-tiles' }, shown.map(cell)),
+      el(
+        'div',
+        { class: 'um-controls' },
+        isExpanded
+          ? null
+          : iconButton('+', 'Show usage details', grow, { 'data-role': 'grow', 'aria-expanded': 'false' }),
+        iconButton('−', isExpanded ? 'Hide usage details' : 'Shrink to a thin bar', shrink, {
+          'data-role': 'shrink',
+          ...(isExpanded ? { 'aria-expanded': 'true' } : {}),
+        }),
+      ),
+    )
+
+    const details =
+      isExpanded && !arrange.isOn
+        ? el(
+            'div',
+            { class: 'um-details' },
+            breakdown(),
+            advancedDetails(),
+            el(
+              'div',
+              { class: 'um-options' },
+              optionGroup(
+                'Bar shows',
+                Object.entries(UM.SOURCES),
+                settings.source,
+                source => save({ source }),
+              ),
+              optionGroup(
+                'Thickness',
+                [
+                  ['thin', 'Thin'],
+                  ['medium', 'Medium'],
+                  ['thick', 'Thick'],
+                ],
+                settings.thickness,
+                thickness => save({ thickness }),
+              ),
+              optionGroup(
+                'Colours',
+                [...Object.entries(UM.PALETTES).map(([k, p]) => [k, p.name]), ['custom', 'Custom']],
+                settings.palette,
+                palette => save({ palette }),
+              ),
+            ),
+            el(
+              'div',
+              { class: 'um-options' },
+              textButton(settings.advanced ? 'Advanced: on' : 'Advanced: off', () => save({ advanced: !settings.advanced }), {
+                class: `um-text-btn ${settings.advanced ? 'um-selected' : ''}`,
+                'aria-pressed': settings.advanced ? 'true' : 'false',
+                title: 'Adds Session, Speed and Cost tiles',
+              }),
+              textButton('Arrange tiles', () => {
+                arrange = { isOn: true, picked: null }
+                render()
+                focusLater('.um-pick')
+              }),
+              textButton('More settings', () => {
+                try {
+                  api.runtime.sendMessage({ type: 'open-options' })
+                } catch {
+                  // Background unavailable: nothing to open.
+                }
+              }),
+            ),
+            el(
+              'div',
+              { class: 'um-note' },
+              settings.advanced
+                ? 'Chat capacity, Session, Speed and Cost are estimates from the conversation’s text (about 4 characters per token; hidden reasoning isn’t counted). Cost is what this chat would cost at Anthropic’s API prices, not your bill. Not made by or affiliated with Anthropic.'
+                : 'Chat capacity is an estimate from the conversation’s text. Limits come from your claude.ai usage page. Not made by or affiliated with Anthropic.',
+            ),
+          )
+        : null
+
+    return el(
+      'section',
+      { id: ROOT_ID, class: 'um-root', 'aria-label': 'Usage gauge' },
+      row,
+      notice(),
+      arrange.isOn ? arrangePanel(all) : null,
+      details,
+      bar(full),
+      live,
+    )
+  }
+
+  /** Puts keyboard focus back on a control after a redraw replaced it. */
+  const focusLater = selector => {
+    requestAnimationFrame(() => {
+      const root = document.getElementById(ROOT_ID)
+      const target = root && root.querySelector(selector)
+      if (target) target.focus()
+    })
+  }
+
+  // ---- placement -----------------------------------------------------------
+
+  /** The box that holds the message input: the meter sits directly above it. */
+  const findComposer = () => {
+    const input = document.querySelector('div[contenteditable="true"].ProseMirror, div[contenteditable="true"]')
+    if (!input) return null
+    return input.closest('fieldset') || input.closest('form') || null
+  }
+
+  const render = () => {
+    try {
+      const composer = findComposer()
+      const old = document.getElementById(ROOT_ID)
+      if (!composer || !composer.parentElement) {
+        if (old) old.remove()
+        return
+      }
+      const hadFocus = old && old.contains(document.activeElement)
+      const next = build()
+      if (old && old.parentElement) old.replaceWith(next)
+      if (next.nextElementSibling !== composer) composer.parentElement.insertBefore(next, composer)
+      if (hadFocus && !next.contains(document.activeElement)) focusLater('button')
+      liveMessage = ''
+    } catch {
+      // Never let the meter break claude.ai's own page.
+    }
+  }
+
+  // ---- lifecycle -----------------------------------------------------------
+
+  let lastPath = location.pathname
+  const onNavigate = () => {
+    if (location.pathname === lastPath) return
+    lastPath = location.pathname
+    chat = null
+    refreshChat()
+  }
+
+  const start = async () => {
+    settings = await UM.loadSettings()
+    render()
+    await refreshUsage()
+    refreshChat()
+    let lastCheck = Date.now()
+
+    // One check per chosen interval (Check rate setting), and none while the
+    // tab is in the background: a hidden tab catches up when it is shown.
+    const check = () => {
+      lastCheck = Date.now()
+      refreshUsage()
+      refreshChat()
+    }
+    const due = () => Date.now() - lastCheck >= settings.checkMinutes * 60_000
+    setInterval(() => {
+      if (!document.hidden && due()) check()
+      else render() // keeps the reset countdowns current
+    }, 30_000)
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && due()) check()
+    })
+
+    // claude.ai is a single-page app: follow route changes, and put the meter
+    // back whenever claude.ai redraws the message box.
+    let pending = false
+    new MutationObserver(() => {
+      if (pending) return
+      pending = true
+      requestAnimationFrame(() => {
+        pending = false
+        onNavigate()
+        const composer = findComposer()
+        const root = document.getElementById(ROOT_ID)
+        if (composer && (!root || root.nextElementSibling !== composer)) render()
+      })
+    }).observe(document.body, { childList: true, subtree: true })
+
+    // Refresh soon after a message is sent.
+    document.addEventListener(
+      'keydown',
+      ev => {
+        if (ev.key === 'Enter' && !ev.shiftKey && ev.target instanceof Element && ev.target.closest('[contenteditable="true"]')) {
+          setTimeout(() => {
+            refreshChat()
+            refreshUsage()
+          }, 8_000)
+        }
+      },
+      true,
+    )
+
+    api.storage.onChanged.addListener((changes, area) => {
+      if (area === 'local' && changes.settings) {
+        settings = UM.normalizeSettings(changes.settings.newValue)
+        render()
+      }
+    })
+  }
+
+  start()
+})()
