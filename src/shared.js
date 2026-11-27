@@ -1,5 +1,5 @@
 // Shared by the meter (content script), the toolbar pop-up, the settings page
-// and the background script: settings, palettes, colour maths, formatting and
+// and the background script: settings, palettes, color math, formatting and
 // reading claude.ai's usage data. Exposed as globalThis.UM.
 
 ;(() => {
@@ -7,11 +7,11 @@
 
   const api = typeof browser !== 'undefined' ? browser : chrome
 
-  /** Built-in bar palettes: [start, middle, end] colours. */
+  /** Built-in bar palettes: [start, middle, end] colors. */
   const PALETTES = {
     traffic: { name: 'Traffic light', colors: ['#3FA46A', '#D97757', '#D64545'] },
     claude: { name: 'Claude', colors: ['#C96442', '#C96442', '#B5432E'] },
-    colorblind: { name: 'Colour-blind safe', colors: ['#3B7DD8', '#E69F00', '#C25B00'] },
+    colorblind: { name: 'Color-blind safe', colors: ['#3B7DD8', '#E69F00', '#C25B00'] },
     mono: { name: 'Monochrome', colors: ['#8A8A85', '#5F5E5A', '#2C2C2A'] },
   }
 
@@ -28,7 +28,7 @@
     thickness: 'medium',
     palette: 'traffic',
     customColors: ['#3FA46A', '#D97757', '#D64545'],
-    /** Where the blend leaves the start colour, in percent. */
+    /** Where the blend leaves the start color, in percent. */
     blendStart: 50,
     /** Tile order, as in the Code tab version; Messages comes last, hidden. */
     order: ['chat', 'processed', 'speed', 'cost', 'five_hour', 'seven_day', 'messages'],
@@ -129,7 +129,7 @@
     }
   }
 
-  // ---- colour ---------------------------------------------------------------
+  // ---- color ---------------------------------------------------------------
 
   const hexToRgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))
   const rgbToHex = rgb => `#${rgb.map(v => clamp(Math.round(v), 0, 255).toString(16).padStart(2, '0')).join('')}`
@@ -140,7 +140,7 @@
     const max = Math.max(r, g, b)
     const min = Math.min(r, g, b)
     const l = (max + min) / 2
-    if (max === min) return [null, 0, l] // grey: no hue
+    if (max === min) return [null, 0, l] // gray: no hue
     const d = max - min
     const s = l > 0.5 ? d / (2 - max - min) : d / (max + min)
     const h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4
@@ -154,9 +154,9 @@
   }
 
   /**
-   * Blends two `#rrggbb` colours, `t` from 0 (all `a`) to 1 (all `b`), around
-   * the colour wheel the short way, so green to orange passes through yellow
-   * rather than through a muddy brown. A grey end takes the other end's hue.
+   * Blends two `#rrggbb` colors, `t` from 0 (all `a`) to 1 (all `b`), around
+   * the color wheel the short way, so green to orange passes through yellow
+   * rather than through a muddy brown. A gray end takes the other end's hue.
    */
   const mix = (a, b, t) => {
     t = clamp(t, 0, 1)
@@ -173,9 +173,9 @@
     settings.palette === 'custom' ? settings.customColors : (PALETTES[settings.palette] || PALETTES.traffic).colors
 
   /**
-   * The bar's one colour for a percentage: the start colour up to
-   * `blendStart`, blending to the middle colour halfway to 100%, then to the
-   * end colour at 100%.
+   * The bar's one color for a percentage: the start color up to
+   * `blendStart`, blending to the middle color halfway to 100%, then to the
+   * end color at 100%.
    */
   const blendColor = (pct, settings) => {
     const [start, middle, end] = paletteColors(settings)
@@ -223,7 +223,7 @@
     return { pct: Math.round(raw * 10) / 10, resetsAt: typeof w.resets_at === 'string' ? w.resets_at : null }
   }
 
-  /** Turns claude.ai's usage answer into what the meter shows, or null if unrecognised. */
+  /** Turns claude.ai's usage answer into what the meter shows, or null if unrecognized. */
   const parseUsage = u => {
     if (!u || typeof u !== 'object') return null
     const five = readWindow(u.five_hour)
@@ -244,7 +244,7 @@
   /**
    * Fetches usage with the given fetch (the page's, or the extension's) and
    * says why when it cannot: signed out, or claude.ai answered in a way this
-   * version does not recognise.
+   * version does not recognize.
    */
   const fetchUsage = async (doFetch, orgId) => {
     let org = orgId

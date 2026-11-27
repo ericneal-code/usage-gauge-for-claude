@@ -1,4 +1,4 @@
-/* Usage gauge strip above the claude.ai message box. Colours come from
+/* Usage gauge strip above the claude.ai message box. Colors come from
    claude.ai's own theme variables (HSL triples such as "0 0% 97%"), so the
    strip follows its light and dark modes; each has a fallback in case
    claude.ai renames them. Only the bar and warnings use the chosen palette. */
@@ -49,7 +49,7 @@ html[data-mode='dark'] #um-usage-meter {
 }
 
 /* One row of tiles sharing the width evenly, as in the Code tab version.
-   Nothing is cut off: when a tile is narrow its label and grey detail wrap
+   Nothing is cut off: when a tile is narrow its label and gray detail wrap
    onto another line inside the tile instead. Each tile after the first draws
    its divider on its left. */
 #um-usage-meter .um-tiles {
@@ -422,7 +422,7 @@ html[data-mode='dark'] #um-usage-meter.um-float {
   bottom: 0;
 }
 
-/* Beside a vertical bar the tooltip opens towards the conversation. */
+/* Beside a vertical bar the tooltip opens toward the conversation. */
 #um-usage-meter.um-pos-right .um-vertical .um-tip {
   left: auto;
   right: calc(100% + 8px);

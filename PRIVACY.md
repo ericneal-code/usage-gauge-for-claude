@@ -9,13 +9,13 @@ Usage Gauge for Claude is an independent browser add-on. It is not made by, endo
 While you are signed in to claude.ai, the add-on reads, from claude.ai itself and with your existing sign-in:
 
 - your plan's usage figures (5-hour and weekly limits, their reset times, and the weekly breakdown) — the same figures claude.ai shows on its usage settings page;
-- for the chat you have open, the length of its messages, to estimate how long the chat is. It counts characters; it does not analyse, store or send what the messages say.
+- for the chat you have open, the length of its messages, to estimate how long the chat is. It counts characters; it does not analyze, store or send what the messages say.
 
 ## What it stores
 
 In your browser's own extension storage, on your device:
 
-- your settings (what the bar shows, colours, tile order and so on);
+- your settings (what the bar shows, colors, tile order and so on);
 - the most recent usage reading, so the toolbar badge can show it;
 - a short record of which alerts it has already shown, so it does not repeat them.
 

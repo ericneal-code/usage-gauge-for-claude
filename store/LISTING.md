@@ -19,7 +19,7 @@ and publish the GitHub repository so the privacy-policy and homepage links work.
 | Homepage | https://github.com/ericneal-code/usage-gauge-for-claude |
 | Support | https://github.com/ericneal-code/usage-gauge-for-claude/issues, and `SUPPORT_EMAIL` |
 | Privacy policy URL | https://github.com/ericneal-code/usage-gauge-for-claude/blob/main/PRIVACY.md (or the GitHub Pages copy, once set up) |
-| Licence (Firefox) | MIT |
+| License (Firefox) | MIT |
 
 ### Short description (Chrome summary: 132 characters max; Firefox summary: 250 max)
 
@@ -36,13 +36,13 @@ and publish the GitHub repository so the privacy-policy and homepage links work.
 > • **5-hour limit** and **weekly limit**: how much you've used, and when each resets
 > • **Chat capacity**: roughly how much of the conversation's context window is used
 > • **Messages** in the current chat (optional)
-> • A coloured bar that fills as you go: green, then orange, then red
+> • A colored bar that fills as you go: green, then orange, then red
 >
 > It matches claude.ai's look and follows its light and dark themes.
 >
 > **Make it yours**
 > • Choose what the bar tracks and how thick it is
-> • Pick a palette (Traffic light, Claude, Colour-blind safe, Monochrome) or your own colours
+> • Pick a palette (Traffic light, Claude, Color-blind safe, Monochrome) or your own colors
 > • Reorder or hide tiles with Arrange mode
 > • Three sizes: + makes it bigger, − makes it smaller, down to a thin bar
 > • Place it above or below the message box, at the top of the chat, or as a side panel on the left or right
@@ -74,7 +74,7 @@ and publish the GitHub repository so the privacy-policy and homepage links work.
 
 | Permission | Justification |
 |---|---|
-| `storage` | Saves the user's display settings (bar, colours, tile order, check rate) and the most recent usage reading for the toolbar badge, on the user's device. |
+| `storage` | Saves the user's display settings (bar, colors, tile order, check rate) and the most recent usage reading for the toolbar badge, on the user's device. |
 | `alarms` | Refreshes the toolbar badge at the user's chosen check rate (at most every 5 minutes) while no claude.ai tab is open. |
 | `notifications` | Shows an optional alert when a usage limit passes the level the user set. Alerts can be turned off in settings. |
 | Host permission `https://claude.ai/*` | Draws the gauge on claude.ai and reads the user's own usage figures and the open chat's length from claude.ai, using the user's existing sign-in. No other site is accessed. |

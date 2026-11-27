@@ -11,7 +11,7 @@
     draw()
   }
 
-  // Palette choices, each with a swatch of its three colours.
+  // Palette choices, each with a swatch of its three colors.
   const palettes = $('palettes')
   for (const [key, p] of [...Object.entries(UM.PALETTES), ['custom', { name: 'Custom', colors: null }]]) {
     const label = document.createElement('label')
@@ -42,7 +42,7 @@
     $('alertAt').disabled = !settings.alertsOn
     $('alertOut').textContent = settings.alertAt
 
-    // Preview: the bar's colour at each step from 0 to 100%.
+    // Preview: the bar's color at each step from 0 to 100%.
     const preview = $('preview')
     preview.replaceChildren()
     for (let p = 0; p <= 100; p += 5) {

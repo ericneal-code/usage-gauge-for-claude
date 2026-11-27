@@ -43,7 +43,7 @@ Start-Sleep -Milliseconds 800
 
 $shots = @(
   @{ out = 'screenshot-1-gauge.png'; size = '1280,800'; url = "/chat/00000000-0000-4000-8000-000000000001?h=Your Claude limits, at a glance&s=5-hour and weekly usage, reset times and chat capacity, right above the message box." },
-  @{ out = 'screenshot-2-details.png'; size = '1280,800'; url = "/chat/00000000-0000-4000-8000-000000000001?dark=1&expanded=1&advanced=1&five=83&w=820&z=1.05&h=Details when you want them&s=Weekly breakdown, Advanced estimates, colours and layout. Light and dark." },
+  @{ out = 'screenshot-2-details.png'; size = '1280,800'; url = "/chat/00000000-0000-4000-8000-000000000001?dark=1&expanded=1&advanced=1&five=83&w=820&z=1.05&h=Details when you want them&s=Weekly breakdown, Advanced estimates, colors and layout. Light and dark." },
   @{ out = 'screenshot-3-popup-settings.png'; size = '1280,800'; url = '/demo/extras.html' },
   @{ out = 'promo-440x280.png'; size = '440,280'; url = '/demo/promo.html' }
 )

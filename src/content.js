@@ -1,10 +1,10 @@
 // Usage Gauge for Claude: a strip above the message box showing
 // your 5-hour and weekly usage limits, an estimate of how long this chat is,
-// and a coloured bar. Uses shared.js (globalThis.UM), loaded before it.
+// and a colored bar. Uses shared.js (globalThis.UM), loaded before it.
 //
 // Data comes from the endpoints claude.ai's own pages use, with your existing
 // sign-in. They are not a public API: when claude.ai answers in a way this
-// version does not recognise, the meter says so instead of guessing, and it
+// version does not recognize, the meter says so instead of guessing, and it
 // never touches anything on the page but its own strip.
 
 ;(() => {
@@ -169,7 +169,7 @@
 
   // ---- tiles ---------------------------------------------------------------
 
-  /** A number's colour: plain until 70%, then the palette's middle, then its end from 90%. */
+  /** A number's color: plain until 70%, then the palette's middle, then its end from 90%. */
   const alertColor = pct => {
     if (pct === undefined || pct < 70) return ''
     const [, middle, end] = UM.paletteColors(settings)
@@ -202,7 +202,7 @@
       {
         key: 'chat',
         label: 'Chat capacity',
-        // Past the window, claude.ai summarises or trims older parts, so the
+        // Past the window, claude.ai summarizes or trims older parts, so the
         // estimate stops meaning a share and just says it is full.
         value: chat ? (rawChat > 100 ? '100%+' : `${chatPct}%`) : '—',
         unit: chat
@@ -328,7 +328,7 @@
   /**
    * The bar, with a tooltip on hover or keyboard focus naming what it
    * measures. It fills as usage grows, or with the fuel-gauge fill starts full
-   * and drains; its colour always follows how much is used. Vertical in the
+   * and drains; its color always follows how much is used. Vertical in the
    * Left and Right panels, filling from the bottom.
    */
   const bar = (thickness, vertical = false) => {
@@ -597,7 +597,7 @@
               ),
               optionGroup('Position', Object.entries(UM.POSITIONS), settings.position, position => save({ position })),
               optionGroup(
-                'Colours',
+                'Colors',
                 [...Object.entries(UM.PALETTES).map(([k, p]) => [k, p.name]), ['custom', 'Custom']],
                 settings.palette,
                 palette => save({ palette }),

@@ -5,7 +5,7 @@ A browser add-on for Chrome and Firefox that shows your claude.ai usage at a gla
 - **5-hour limit** and **weekly limit**, as percentages, with when each resets
 - **Chat capacity**: an estimate of how much of the conversation's context window is used
 - **Messages** in the current chat (optional; hidden by default, show it with Arrange tiles)
-- A coloured bar for whichever you choose to track
+- A colored bar for whichever you choose to track
 
 It follows claude.ai's light and dark themes.
 
@@ -14,7 +14,7 @@ It follows claude.ai's light and dark themes.
 ## Features
 
 - **Bar options**: track the 5-hour limit, the weekly limit or chat capacity, at thin, medium or thick.
-- **Colours**: Traffic light, Claude, Colour-blind safe or Monochrome palettes, or pick your own three colours and where the blend starts.
+- **Colors**: Traffic light, Claude, Color-blind safe or Monochrome palettes, or pick your own three colors and where the blend starts.
 - **Arrange tiles**: reorder or hide the tiles. Open the details (**+**), choose **Arrange tiles**, click a tile, then click **↓** where it should go.
 - **Three sizes**: a thin bar, the tiles, or the tiles with details. **+** always makes it bigger and **−** smaller.
 - **Position**: above or below the message box, pinned to the top of the chat, or as a panel to the left or right of the message box. Side panels stack the tiles nearest the conversation with a vertical bar on the outer edge.
