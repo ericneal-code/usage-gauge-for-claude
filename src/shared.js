@@ -45,10 +45,13 @@
     position: 'above',
     /** `used` fills as usage grows; `remaining` starts full and drains, like a fuel gauge. */
     barFill: 'used',
+    /** Where the floating window was dragged to, in pixels from the window's top left; unset until moved. */
+    floatX: null,
+    floatY: null,
   }
 
   /** The positions offered, with their labels. */
-  const POSITIONS = { above: 'Above', below: 'Below', top: 'Top', left: 'Left', right: 'Right' }
+  const POSITIONS = { above: 'Above', below: 'Below', top: 'Top', left: 'Left', right: 'Right', float: 'Floating' }
 
   /** The check rates offered, in minutes. */
   const CHECK_RATES = [1, 2, 5, 10, 15]
@@ -106,6 +109,7 @@
     s.hidden = Array.isArray(s.hidden) ? s.hidden.filter(k => typeof k === 'string') : []
     if (!(s.position in POSITIONS)) s.position = DEFAULT_SETTINGS.position
     if (s.barFill !== 'remaining') s.barFill = 'used'
+    for (const k of ['floatX', 'floatY']) s[k] = Number.isFinite(s[k]) ? Math.round(s[k]) : null
     if (!CHECK_RATES.includes(Number(s.checkMinutes))) s.checkMinutes = DEFAULT_SETTINGS.checkMinutes
     s.checkMinutes = Number(s.checkMinutes)
     for (const k of ['isMinimized', 'showBadge', 'alertsOn', 'advanced']) s[k] = Boolean(s[k])

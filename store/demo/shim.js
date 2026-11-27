@@ -67,6 +67,17 @@
     return new Response('', { status: 404 })
   }
   if (q.get('dark') === '1') document.documentElement.setAttribute('data-mode', 'dark')
+  // A stand-in for claude.ai's chat title bar, for checking floating positions.
+  if (q.get('hdr') === '1') {
+    addEventListener('DOMContentLoaded', () => {
+      const h = document.createElement('div')
+      h.setAttribute('data-testid', 'chat-header')
+      h.textContent = 'Planning the rollout'
+      h.style.cssText = 'position:fixed;top:0;left:0;right:0;height:46px;display:flex;align-items:center;justify-content:center;font-weight:600;background:#f5f4ef;border-bottom:1px solid rgba(0,0,0,.08);z-index:30'
+      document.body.append(h)
+    })
+  }
+  if (q.get('exp') === '1') addEventListener('load', () => setTimeout(() => document.querySelector('#um-usage-meter [data-role="grow"]')?.click(), 300))
   // Show the bar's tooltip, which normally needs a pointer hovering.
   if (q.get('tip') === '1') {
     const s = document.createElement('style')

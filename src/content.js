@@ -533,9 +533,12 @@
       return el(
         'section',
         { id: ROOT_ID, class: 'um-root um-minimized', 'aria-label': 'Usage gauge (minimized)' },
+        settings.position === 'float' ? dragHandle() : null,
         ...(isSide
           ? [iconButton('+', 'Show the usage gauge', grow, { 'data-role': 'grow' }), bar(mini, true)]
-          : [bar(mini), iconButton('+', 'Show the usage gauge', grow, { 'data-role': 'grow' })]),
+          : settings.position === 'float'
+            ? [el('div', { class: 'um-min-row' }, bar(mini), iconButton('+', 'Show the usage gauge', grow, { 'data-role': 'grow' }))]
+            : [bar(mini), iconButton('+', 'Show the usage gauge', grow, { 'data-role': 'grow' })]),
         live,
       )
     }
@@ -648,6 +651,7 @@
     return el(
       'section',
       { id: ROOT_ID, class: 'um-root', 'aria-label': 'Usage gauge' },
+      settings.position === 'float' ? dragHandle() : null,
       row,
       notice(),
       arrange.isOn ? arrangePanel(all) : null,
@@ -675,14 +679,27 @@
     return input.closest('fieldset') || input.closest('form') || null
   }
 
-  /** Top, left and right float over the page; above and below sit in its flow. */
-  const isFloating = () => settings.position === 'top' || settings.position === 'left' || settings.position === 'right'
+  /** Top, Left, Right and Floating sit over the page; Above and Below sit in its flow. */
+  const isFloating = () => ['top', 'left', 'right', 'float'].includes(settings.position)
 
-  /** The classes that lay the gauge out for its position. */
-  const positionClass = () =>
-    `um-pos-${settings.position}${isFloating() ? ' um-float' : ''}${
-      settings.position === 'left' || settings.position === 'right' ? ' um-side' : ''
-    }`
+  /**
+   * The classes that lay the gauge out for its position: `um-stack` stacks
+   * the tiles (side panels and the floating window), `um-side` adds the
+   * vertical bar of the side panels, `um-floatwin` the floating window.
+   */
+  const positionClass = () => {
+    const side = settings.position === 'left' || settings.position === 'right'
+    const win = settings.position === 'float'
+    return `um-pos-${settings.position}${isFloating() ? ' um-float' : ''}${side || win ? ' um-stack' : ''}${
+      side ? ' um-side' : ''
+    }${win ? ' um-floatwin' : ''}`
+  }
+
+  /** The bottom of claude.ai's chat title bar, which floating positions stay below. */
+  const headerBottom = () => {
+    const header = document.querySelector('[data-testid="chat-header"]') || document.querySelector('header')
+    return header ? Math.max(0, header.getBoundingClientRect().bottom) : 0
+  }
 
   /** Whether the gauge is where its position says, so a redraw can be skipped. */
   const isPlaced = (root, composer) => {
@@ -695,13 +712,17 @@
   const SIDE_WIDTH = 264
   /** Minimized, a side panel is a slim column: + on top, the bar below. */
   const SIDE_MIN_WIDTH = 36
+  /** The floating window's width, open and minimized. */
+  const FLOAT_WIDTH = 288
+  const FLOAT_MIN_WIDTH = 220
   const GAP = 16
+  const EDGE = 8
 
   /**
-   * Places a floating gauge against the message box: Top across the top of
-   * the chat column, Left or Right beside the message box with their bottoms
-   * aligned. Where the window has no room beside it, it stays inside the
-   * window's edge, over the page.
+   * Places a floating gauge: Top across the chat column just below its
+   * title; Left or Right beside the message box, bottoms aligned, never
+   * taller than the room below the title (it scrolls inside instead);
+   * Floating wherever it was dragged, kept inside the window.
    */
   const placeFloating = composer => {
     const root = document.getElementById(ROOT_ID)
@@ -709,26 +730,109 @@
     const box = composer.getBoundingClientRect()
     const vw = document.documentElement.clientWidth
     const vh = document.documentElement.clientHeight
+    const top = headerBottom() + EDGE
     const style = root.style
+    style.maxHeight = ''
+
     if (settings.position === 'top') {
-      const header = document.querySelector('header')
-      const headerBottom = header ? Math.max(0, header.getBoundingClientRect().bottom) : 0
       style.left = `${Math.round(box.left)}px`
       style.width = `${Math.round(box.width)}px`
-      style.top = `${Math.round(headerBottom + 8)}px`
+      style.top = `${Math.round(top)}px`
       style.bottom = ''
       return
     }
-    // Minimized, the panel is a slim column as wide as its contents.
+
+    if (settings.position === 'float') {
+      const width = settings.isMinimized ? FLOAT_MIN_WIDTH : FLOAT_WIDTH
+      style.width = `${width}px`
+      style.bottom = ''
+      style.maxHeight = `${Math.max(120, vh - 2 * EDGE)}px`
+      const height = root.offsetHeight
+      // Until it has been dragged, it starts just above the message box's right end.
+      const x = settings.floatX ?? box.right - width
+      const y = settings.floatY ?? box.top - height - GAP
+      style.left = `${Math.round(UM.clamp(x, EDGE, Math.max(EDGE, vw - width - EDGE)))}px`
+      style.top = `${Math.round(UM.clamp(y, EDGE, Math.max(EDGE, vh - height - EDGE)))}px`
+      return
+    }
+
+    // Left and Right. Minimized, the panel is a slim column.
     const width = settings.isMinimized ? SIDE_MIN_WIDTH : SIDE_WIDTH
     style.width = `${width}px`
     const left =
       settings.position === 'right'
         ? Math.min(vw - width - GAP, box.right + GAP)
         : Math.max(GAP, box.left - GAP - width)
+    const bottom = Math.max(GAP, vh - box.bottom)
     style.left = `${Math.round(left)}px`
     style.top = ''
-    style.bottom = `${Math.round(Math.max(GAP, vh - box.bottom))}px`
+    style.bottom = `${Math.round(bottom)}px`
+    style.maxHeight = `${Math.max(120, Math.round(vh - bottom - top))}px`
+  }
+
+  /**
+   * The floating window's title strip: drag it to move the window, or focus
+   * it and use the arrow keys (Shift for bigger steps). Where it ends up is
+   * saved.
+   */
+  const dragHandle = () => {
+    const moveTo = (x, y) => save({ floatX: Math.round(x), floatY: Math.round(y) })
+    const onpointerdown = ev => {
+      if (ev.button !== 0) return
+      const root = document.getElementById(ROOT_ID)
+      if (!root) return
+      const rect = root.getBoundingClientRect()
+      const dx = ev.clientX - rect.left
+      const dy = ev.clientY - rect.top
+      const handle = ev.currentTarget
+      handle.setPointerCapture(ev.pointerId)
+      root.classList.add('um-dragging')
+      let x = rect.left
+      let y = rect.top
+      const move = e => {
+        const vw = document.documentElement.clientWidth
+        const vh = document.documentElement.clientHeight
+        x = UM.clamp(e.clientX - dx, EDGE, vw - rect.width - EDGE)
+        y = UM.clamp(e.clientY - dy, EDGE, vh - rect.height - EDGE)
+        root.style.left = `${Math.round(x)}px`
+        root.style.top = `${Math.round(y)}px`
+      }
+      const up = () => {
+        handle.removeEventListener('pointermove', move)
+        handle.removeEventListener('pointerup', up)
+        handle.removeEventListener('pointercancel', up)
+        root.classList.remove('um-dragging')
+        moveTo(x, y)
+        focusLater('.um-drag')
+      }
+      handle.addEventListener('pointermove', move)
+      handle.addEventListener('pointerup', up)
+      handle.addEventListener('pointercancel', up)
+      ev.preventDefault()
+    }
+    const onkeydown = ev => {
+      const step = ev.shiftKey ? 40 : 10
+      const delta = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[ev.key]
+      if (!delta) return
+      ev.preventDefault()
+      const rect = document.getElementById(ROOT_ID).getBoundingClientRect()
+      moveTo(rect.left + delta[0], rect.top + delta[1])
+      focusLater('.um-drag')
+    }
+    return el(
+      'div',
+      {
+        class: 'um-drag',
+        tabindex: 0,
+        role: 'button',
+        title: 'Drag to move',
+        'aria-label': 'Move the usage gauge: drag it, or use the arrow keys',
+        onpointerdown,
+        onkeydown,
+      },
+      el('span', { class: 'um-grip', 'aria-hidden': 'true' }, '⠿'),
+      el('span', { class: 'um-drag-title' }, 'Usage gauge'),
+    )
   }
 
   const render = () => {
