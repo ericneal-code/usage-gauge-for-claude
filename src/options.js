@@ -69,7 +69,7 @@
     if (t.id === 'blendStart') save({ blendStart: Number(t.value) })
     if (t.id === 'alertAt') save({ alertAt: Number(t.value) })
   })
-  $('resetLayout').addEventListener('click', () => save({ order: [], hidden: [] }))
+  $('resetLayout').addEventListener('click', () => save({ order: [...UM.DEFAULT_SETTINGS.order], hidden: [...UM.DEFAULT_SETTINGS.hidden] }))
   $('resetAll').addEventListener('click', () => save({ ...UM.DEFAULT_SETTINGS }))
 
   UM.api.storage.onChanged.addListener(async (changes, area) => {

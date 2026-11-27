@@ -3,7 +3,7 @@
 ;(() => {
   const q = new URLSearchParams(location.search)
   const settings = {
-    advanced: q.get('advanced') === '1',
+    ...(q.has('advanced') ? { advanced: q.get('advanced') === '1' } : {}),
     isMinimized: q.get('min') === '1',
     palette: q.get('palette') || 'traffic',
     source: 'five_hour',
@@ -65,4 +65,10 @@
     return new Response('', { status: 404 })
   }
   if (q.get('dark') === '1') document.documentElement.setAttribute('data-mode', 'dark')
+  // Show the bar's tooltip, which normally needs a pointer hovering.
+  if (q.get('tip') === '1') {
+    const s = document.createElement('style')
+    s.textContent = '#um-usage-meter .um-tip { opacity: 1 !important; visibility: visible !important; }'
+    document.head.append(s)
+  }
 })()

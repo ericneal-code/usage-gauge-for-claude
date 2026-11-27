@@ -4,7 +4,7 @@ A browser add-on for Chrome and Firefox that shows your claude.ai usage at a gla
 
 - **5-hour limit** and **weekly limit**, as percentages, with when each resets
 - **Chat capacity**: an estimate of how much of the conversation's context window is used
-- **Messages** in the current chat
+- **Messages** in the current chat (optional; hidden by default, show it with Arrange tiles)
 - A coloured bar for whichever you choose to track
 
 It follows claude.ai's light and dark themes.
@@ -20,7 +20,7 @@ It follows claude.ai's light and dark themes.
 - **Toolbar badge** with your current percentage, and a pop-up with both limits and this week's breakdown (Chats, Claude Code and so on).
 - **Alerts** when a limit passes a level you choose (80% by default).
 - **Check rate**: how often it checks your usage and the open chat (every 1, 2, 5, 10 or 15 minutes; 1 by default). It also updates when you send a message or switch chats, and pauses while its tab is in the background.
-- **Advanced mode** (off by default) adds **Session** (tokens read and written across the chat), **Speed** (output tokens per minute) and **Cost** tiles, plus a row with the chat's model, input, output, requests and average speed. These are estimates from the conversation's text: claude.ai doesn't report token counts, and the cost is what the chat would cost at Anthropic's API prices with prompt caching, not what your plan charges.
+- **Advanced mode** (on by default, as in the Code tab version) shows **Session** (tokens read and written across the chat), **Speed** (output tokens per minute) and **Cost** tiles, plus a row with the chat's model, input, output, requests and average speed. These are estimates from the conversation's text: claude.ai doesn't report token counts, and the cost is what the chat would cost at Anthropic's API prices with prompt caching, not what your plan charges.
 - **Keyboard and screen-reader friendly**: every control is a real button with a label.
 
 ## Install

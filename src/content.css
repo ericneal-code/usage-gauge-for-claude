@@ -141,12 +141,59 @@ html[data-mode='dark'] #um-usage-meter {
   color: var(--um-text);
 }
 
-#um-usage-meter .um-bar {
+#um-usage-meter .um-bar-wrap {
+  position: relative;
   flex: 1 1 auto;
+  width: 100%;
+  /* A taller invisible hover target than the bar itself. */
+  padding: 4px 0;
+  margin: -4px 0;
+}
+
+#um-usage-meter .um-bar {
   width: 100%;
   border-radius: 999px;
   background: var(--um-track);
   overflow: hidden;
+  outline-offset: 2px;
+}
+
+#um-usage-meter .um-bar:focus-visible {
+  outline: 2px solid var(--um-focus);
+}
+
+/* The bar's tooltip: what it measures, shown on hover or keyboard focus. */
+#um-usage-meter .um-tip {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 6px);
+  transform: translateX(-50%);
+  z-index: 10;
+  width: max-content;
+  max-width: min(420px, 100%);
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: var(--um-text);
+  color: var(--um-surface);
+  font-size: 12px;
+  line-height: 1.35;
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.12s ease;
+}
+
+#um-usage-meter .um-bar-wrap:hover .um-tip,
+#um-usage-meter .um-bar:focus-visible + .um-tip {
+  opacity: 1;
+  visibility: visible;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #um-usage-meter .um-tip {
+    transition: none;
+  }
 }
 
 #um-usage-meter .um-bar-fill {

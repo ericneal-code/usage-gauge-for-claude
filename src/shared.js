@@ -30,14 +30,15 @@
     customColors: ['#3FA46A', '#D97757', '#D64545'],
     /** Where the blend leaves the start colour, in percent. */
     blendStart: 50,
-    order: [],
-    hidden: [],
+    /** Tile order, as in the Code tab version; Messages comes last, hidden. */
+    order: ['chat', 'processed', 'speed', 'cost', 'five_hour', 'seven_day', 'messages'],
+    hidden: ['messages'],
     isMinimized: false,
     showBadge: true,
     alertsOn: true,
     alertAt: 80,
-    /** Adds the Session, Speed and Cost tiles. */
-    advanced: false,
+    /** Shows the Session, Speed and Cost tiles (on, as in the Code tab version). */
+    advanced: true,
     /** How often to check usage and the open chat, in minutes. */
     checkMinutes: 1,
   }

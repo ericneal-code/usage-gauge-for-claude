@@ -281,10 +281,25 @@
   const barReading = () => {
     if (settings.source !== 'chat') {
       const w = usage && usage[settings.source]
-      if (w) return { pct: w.pct, label: UM.SOURCES[settings.source] }
+      if (w) {
+        const reset = UM.resetIn(w.resetsAt)
+        return {
+          pct: w.pct,
+          label: UM.SOURCES[settings.source],
+          detail: `${UM.SOURCES[settings.source]}: ${Math.round(w.pct)}% used${reset ? ` · ${reset}` : ''}`,
+        }
+      }
     }
     const c = chatPercent()
-    return { pct: c === undefined ? 0 : Math.min(100, c), label: UM.SOURCES.chat }
+    const fallback =
+      settings.source !== 'chat' && status !== 'loading' ? ` (${UM.SOURCES[settings.source]} not available)` : ''
+    return {
+      pct: c === undefined ? 0 : Math.min(100, c),
+      label: UM.SOURCES.chat,
+      detail: chat
+        ? `${UM.SOURCES.chat}: ${Math.round(c)}% used · ${UM.fmt(chat.tokens)} of ${UM.fmt(chat.window)} tokens (estimate)${fallback}`
+        : `${UM.SOURCES.chat}: no chat open${fallback}`,
+    }
   }
 
   // ---- drawing -------------------------------------------------------------
@@ -304,21 +319,29 @@
     return node
   }
 
+  /** The bar, with a tooltip on hover or keyboard focus naming what it measures. */
   const bar = height => {
-    const { pct, label } = barReading()
+    const { pct, label, detail } = barReading()
     const shown = UM.clamp(pct, 0, 100)
     return el(
       'div',
-      {
-        class: 'um-bar',
-        style: { height: `${height}px` },
-        role: 'progressbar',
-        'aria-label': label,
-        'aria-valuemin': 0,
-        'aria-valuemax': 100,
-        'aria-valuenow': Math.round(shown),
-      },
-      el('div', { class: 'um-bar-fill', style: { width: `${shown}%`, background: UM.blendColor(shown, settings) } }),
+      { class: 'um-bar-wrap' },
+      el(
+        'div',
+        {
+          class: 'um-bar',
+          style: { height: `${height}px` },
+          role: 'progressbar',
+          tabindex: 0,
+          'aria-label': label,
+          'aria-valuetext': detail,
+          'aria-valuemin': 0,
+          'aria-valuemax': 100,
+          'aria-valuenow': Math.round(shown),
+        },
+        el('div', { class: 'um-bar-fill', style: { width: `${shown}%`, background: UM.blendColor(shown, settings) } }),
+      ),
+      el('div', { class: 'um-tip', 'aria-hidden': 'true' }, detail),
     )
   }
 
@@ -447,7 +470,7 @@
         ),
         textButton('Reset', () => {
           arrange = { ...arrange, picked: null }
-          save({ order: [], hidden: [] })
+          save({ order: [...UM.DEFAULT_SETTINGS.order], hidden: [...UM.DEFAULT_SETTINGS.hidden] })
         }),
         textButton(
           'Done',

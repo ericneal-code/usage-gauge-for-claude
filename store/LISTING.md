@@ -35,7 +35,7 @@ and publish the GitHub repository so the privacy-policy and homepage links work.
 >
 > • **5-hour limit** and **weekly limit**: how much you've used, and when each resets
 > • **Chat capacity**: roughly how much of the conversation's context window is used
-> • **Messages** in the current chat
+> • **Messages** in the current chat (optional)
 > • A coloured bar that fills as you go: green, then orange, then red
 >
 > It matches claude.ai's look and follows its light and dark themes.
@@ -52,7 +52,7 @@ and publish the GitHub repository so the privacy-policy and homepage links work.
 > • A pop-up with both limits, reset times and this week's usage by area (Chats, Claude Code and so on)
 > • Optional alerts when a limit passes a level you choose
 >
-> **Advanced mode** (optional) adds Session, Speed and Cost tiles: estimated tokens processed, output speed, and what the chat would cost at Anthropic's API prices. These are estimates from the conversation's text. claude.ai doesn't publish token counts, and your plan isn't billed per token.
+> **Session, Speed and Cost** tiles (on by default; switch them off with Advanced mode): estimated tokens processed, output speed, and what the chat would cost at Anthropic's API prices. These are estimates from the conversation's text. claude.ai doesn't publish token counts, and your plan isn't billed per token.
 >
 > **Private by design.** Usage Gauge talks only to claude.ai, with your existing sign-in. It has no server, no analytics and no tracking, and it sends your data nowhere. Settings stay in your browser.
 >
