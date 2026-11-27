@@ -73,8 +73,18 @@
       const h = document.createElement('div')
       h.setAttribute('data-testid', 'chat-header')
       h.textContent = 'Planning the rollout'
-      h.style.cssText = 'position:fixed;top:0;left:0;right:0;height:46px;display:flex;align-items:center;justify-content:center;font-weight:600;background:#f5f4ef;border-bottom:1px solid rgba(0,0,0,.08);z-index:30'
+      const sideW = Number(q.get('side') || 0)
+      h.style.cssText = 'position:fixed;top:0;left:' + sideW + 'px;right:0;height:46px;display:flex;align-items:center;justify-content:center;font-weight:600;background:#f5f4ef;border-bottom:1px solid rgba(0,0,0,.08);z-index:30'
       document.body.append(h)
+      if (sideW) {
+        // A stand-in for claude.ai's sidebar: the chat area starts beside it.
+        const s = document.createElement('div')
+        s.style.cssText = 'position:fixed;top:0;left:0;bottom:0;width:' + sideW + 'px;background:#ebe9e1;border-right:1px solid rgba(0,0,0,.08);padding:60px 16px;box-sizing:border-box;font-size:14px;line-height:2.4;color:#444'
+        s.innerHTML = 'Recents<br>Planning the rollout<br>Kitchen remodel budget<br>Spanish practice<br>Trip to Lisbon<br>Garden layout<br>Weekly meal plan'
+        document.body.append(s)
+        document.body.style.paddingLeft = sideW + 'px'
+        document.body.style.boxSizing = 'border-box'
+      }
     })
   }
   if (q.get('exp') === '1') addEventListener('load', () => setTimeout(() => document.querySelector('#um-usage-meter [data-role="grow"]')?.click(), 300))

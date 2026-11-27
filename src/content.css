@@ -591,3 +591,9 @@ html[data-mode='dark'] #um-usage-meter.um-side .um-side-main {
   white-space: normal;
   text-align: left;
 }
+
+/* The side frame stays invisible in dark mode too: the floating
+   positions' dark-mode outline must not draw around it. */
+html[data-mode='dark'] #um-usage-meter.um-side {
+  box-shadow: none;
+}

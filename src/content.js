@@ -527,16 +527,16 @@
 
     // Left and Right: a vertical bar on the panel's outer edge, the tiles on
     // the side nearest the conversation.
-    const isSide = settings.position === 'left' || settings.position === 'right'
+    const isSide = placement === 'left' || placement === 'right'
 
     if (settings.isMinimized) {
       return el(
         'section',
         { id: ROOT_ID, class: 'um-root um-minimized', 'aria-label': 'Usage gauge (minimized)' },
-        settings.position === 'float' ? dragHandle() : null,
+        placement === 'float' ? dragHandle() : null,
         ...(isSide
           ? [iconButton('+', 'Show the usage gauge', grow, { 'data-role': 'grow' }), bar(full, true)]
-          : settings.position === 'float'
+          : placement === 'float'
             ? [el('div', { class: 'um-min-row' }, bar(mini), iconButton('+', 'Show the usage gauge', grow, { 'data-role': 'grow' }))]
             : [bar(mini), iconButton('+', 'Show the usage gauge', grow, { 'data-role': 'grow' })]),
         live,
@@ -643,7 +643,7 @@
       return el(
         'section',
         { id: ROOT_ID, class: 'um-root', 'aria-label': 'Usage gauge' },
-        el('div', { class: 'um-side-body' }, ...(settings.position === 'right' ? [main, vbar] : [vbar, main])),
+        el('div', { class: 'um-side-body' }, ...(placement === 'right' ? [main, vbar] : [vbar, main])),
         live,
       )
     }
@@ -651,7 +651,7 @@
     return el(
       'section',
       { id: ROOT_ID, class: 'um-root', 'aria-label': 'Usage gauge' },
-      settings.position === 'float' ? dragHandle() : null,
+      placement === 'float' ? dragHandle() : null,
       row,
       notice(),
       arrange.isOn ? arrangePanel(all) : null,
@@ -679,8 +679,29 @@
     return input.closest('fieldset') || input.closest('form') || null
   }
 
+  /**
+   * Where the gauge is drawn now: the chosen Position, except that Left or
+   * Right falls back to Above while the chat area has no room for a panel
+   * beside the message box, rather than covering it.
+   */
+  let placement = settings.position
+
+  const effectivePlacement = composer => {
+    const chosen = settings.position
+    if ((chosen !== 'left' && chosen !== 'right') || !composer) return chosen
+    const need = settings.isMinimized ? SIDE_MIN_WIDTH : SIDE_MIN_CARD
+    return sideRoom(composer, chosen) >= need ? chosen : 'above'
+  }
+
+  /** The room beside the message box, inside the chat area, for a Left or Right panel. */
+  const sideRoom = (composer, side) => {
+    const box = composer.getBoundingClientRect()
+    const area = chatArea(document.documentElement.clientWidth)
+    return side === 'right' ? area.right - EDGE - (box.right + GAP) : box.left - GAP - (area.left + EDGE)
+  }
+
   /** Top, Left, Right and Floating sit over the page; Above and Below sit in its flow. */
-  const isFloating = () => ['top', 'left', 'right', 'float'].includes(settings.position)
+  const isFloating = () => ['top', 'left', 'right', 'float'].includes(placement)
 
   /**
    * The classes that lay the gauge out for its position: `um-stack` stacks
@@ -688,9 +709,9 @@
    * vertical bar of the side panels, `um-floatwin` the floating window.
    */
   const positionClass = () => {
-    const side = settings.position === 'left' || settings.position === 'right'
-    const win = settings.position === 'float'
-    return `um-pos-${settings.position}${isFloating() ? ' um-float' : ''}${side || win ? ' um-stack' : ''}${
+    const side = placement === 'left' || placement === 'right'
+    const win = placement === 'float'
+    return `um-pos-${placement}${isFloating() ? ' um-float' : ''}${side || win ? ' um-stack' : ''}${
       side ? ' um-side' : ''
     }${win ? ' um-floatwin' : ''}`
   }
@@ -704,14 +725,16 @@
   /** Whether the gauge is where its position says, so a redraw can be skipped. */
   const isPlaced = (root, composer) => {
     if (!root || !composer) return false
-    if (settings.position === 'above') return root.nextElementSibling === composer
-    if (settings.position === 'below') return composer.nextElementSibling === root
+    if (placement === 'above') return root.nextElementSibling === composer
+    if (placement === 'below') return composer.nextElementSibling === root
     return root.parentElement === document.body
   }
 
   const SIDE_WIDTH = 264
   /** Minimized, a side panel is a slim column: + on top, the bar below. */
   const SIDE_MIN_WIDTH = 36
+  /** The narrowest a side panel shrinks to before it overlaps the conversation instead. */
+  const SIDE_MIN_CARD = 176
   /** The floating window's width, open and minimized. */
   const FLOAT_WIDTH = 288
   const FLOAT_MIN_WIDTH = 220
@@ -734,7 +757,7 @@
     const style = root.style
     style.maxHeight = ''
 
-    if (settings.position === 'top') {
+    if (placement === 'top') {
       style.left = `${Math.round(box.left)}px`
       style.width = `${Math.round(box.width)}px`
       style.top = `${Math.round(top)}px`
@@ -742,7 +765,7 @@
       return
     }
 
-    if (settings.position === 'float') {
+    if (placement === 'float') {
       const width = settings.isMinimized ? FLOAT_MIN_WIDTH : FLOAT_WIDTH
       style.width = `${width}px`
       style.bottom = ''
@@ -759,16 +782,34 @@
     // Left and Right: the panel spans the chat area's full height, from just
     // below the title to the bottom of the message box, so its bar runs the
     // whole length; the tiles card sits at the bottom, beside the message box.
-    const width = settings.isMinimized ? SIDE_MIN_WIDTH : SIDE_WIDTH
-    style.width = `${width}px`
+    // It stays inside the chat area (never over claude.ai's sidebar): in the
+    // room between the message box and the area's edge, narrower if that
+    // room is narrow, and over the conversation's margin only when there is
+    // too little room for even the narrowest card.
+    const area = chatArea(vw)
+    const room =
+      placement === 'right' ? area.right - EDGE - (box.right + GAP) : box.left - GAP - (area.left + EDGE)
+    const width = settings.isMinimized ? SIDE_MIN_WIDTH : UM.clamp(room, SIDE_MIN_CARD, SIDE_WIDTH)
+    style.width = `${Math.round(width)}px`
     const left =
-      settings.position === 'right'
-        ? Math.min(vw - width - GAP, box.right + GAP)
-        : Math.max(GAP, box.left - GAP - width)
+      placement === 'right'
+        ? Math.min(area.right - EDGE - width, box.right + GAP)
+        : Math.max(area.left + EDGE, box.left - GAP - width)
     const bottom = Math.max(GAP, vh - box.bottom)
     style.left = `${Math.round(left)}px`
     style.top = `${Math.round(top)}px`
     style.bottom = `${Math.round(bottom)}px`
+  }
+
+  /**
+   * The chat area's left and right edges: claude.ai's chat title bar spans
+   * it exactly, beside the sidebar. The whole window when it can't be found.
+   */
+  const chatArea = vw => {
+    const header = document.querySelector('[data-testid="chat-header"]')
+    if (!header) return { left: 0, right: vw }
+    const r = header.getBoundingClientRect()
+    return r.width > 0 ? { left: Math.max(0, r.left), right: Math.min(vw, r.right) } : { left: 0, right: vw }
   }
 
   /**
@@ -845,12 +886,13 @@
         return
       }
       const hadFocus = old && old.contains(document.activeElement)
+      placement = effectivePlacement(composer)
       const next = build()
       next.className += ` ${positionClass()}`
       if (old && old.parentElement) old.replaceWith(next)
       if (!isPlaced(next, composer)) {
-        if (settings.position === 'above') composer.parentElement.insertBefore(next, composer)
-        else if (settings.position === 'below') composer.parentElement.insertBefore(next, composer.nextSibling)
+        if (placement === 'above') composer.parentElement.insertBefore(next, composer)
+        else if (placement === 'below') composer.parentElement.insertBefore(next, composer.nextSibling)
         else document.body.append(next)
       }
       placeFloating(composer)
@@ -905,14 +947,19 @@
         onNavigate()
         const composer = findComposer()
         const root = document.getElementById(ROOT_ID)
-        if (composer && !isPlaced(root, composer)) render()
+        if (composer && (!isPlaced(root, composer) || effectivePlacement(composer) !== placement)) render()
         else if (!composer && root) root.remove()
         else placeFloating(composer)
       })
     }).observe(document.body, { childList: true, subtree: true })
 
-    // A floating gauge follows the message box as the window changes size.
-    window.addEventListener('resize', () => placeFloating(findComposer()))
+    // A floating gauge follows the message box as the window changes size, and
+    // a side panel moves above the message box (or back) as room comes and goes.
+    window.addEventListener('resize', () => {
+      const composer = findComposer()
+      if (composer && effectivePlacement(composer) !== placement) render()
+      else placeFloating(composer)
+    })
 
     // Refresh soon after a message is sent.
     document.addEventListener(
