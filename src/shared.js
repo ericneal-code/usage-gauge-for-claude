@@ -43,6 +43,8 @@
     checkMinutes: 1,
     /** Where the gauge sits: above or below the message box, or floating at the top, left or right. */
     position: 'above',
+    /** `used` fills as usage grows; `remaining` starts full and drains, like a fuel gauge. */
+    barFill: 'used',
   }
 
   /** The positions offered, with their labels. */
@@ -103,6 +105,7 @@
     s.order = Array.isArray(s.order) ? s.order.filter(k => typeof k === 'string') : []
     s.hidden = Array.isArray(s.hidden) ? s.hidden.filter(k => typeof k === 'string') : []
     if (!(s.position in POSITIONS)) s.position = DEFAULT_SETTINGS.position
+    if (s.barFill !== 'remaining') s.barFill = 'used'
     if (!CHECK_RATES.includes(Number(s.checkMinutes))) s.checkMinutes = DEFAULT_SETTINGS.checkMinutes
     s.checkMinutes = Number(s.checkMinutes)
     for (const k of ['isMinimized', 'showBadge', 'alertsOn', 'advanced']) s[k] = Boolean(s[k])

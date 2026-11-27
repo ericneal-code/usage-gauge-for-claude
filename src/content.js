@@ -278,6 +278,12 @@
   }
 
   /** What the bar tracks; a limit this account does not report falls back to chat capacity. */
+  /** "64% used", or with the fuel-gauge fill "36% left (64% used)". */
+  const amount = usedPct =>
+    settings.barFill === 'remaining'
+      ? `${Math.max(0, 100 - Math.round(usedPct))}% left (${Math.round(usedPct)}% used)`
+      : `${Math.round(usedPct)}% used`
+
   const barReading = () => {
     if (settings.source !== 'chat') {
       const w = usage && usage[settings.source]
@@ -286,7 +292,7 @@
         return {
           pct: w.pct,
           label: UM.SOURCES[settings.source],
-          detail: `${UM.SOURCES[settings.source]}: ${Math.round(w.pct)}% used${reset ? ` · ${reset}` : ''}`,
+          detail: `${UM.SOURCES[settings.source]}: ${amount(w.pct)}${reset ? ` · ${reset}` : ''}`,
         }
       }
     }
@@ -297,7 +303,7 @@
       pct: c === undefined ? 0 : Math.min(100, c),
       label: UM.SOURCES.chat,
       detail: chat
-        ? `${UM.SOURCES.chat}: ${Math.round(c)}% used · ${UM.fmt(chat.tokens)} of ${UM.fmt(chat.window)} tokens (estimate)${fallback}`
+        ? `${UM.SOURCES.chat}: ${amount(Math.min(100, c))} · ${UM.fmt(chat.tokens)} of ${UM.fmt(chat.window)} tokens (estimate)${fallback}`
         : `${UM.SOURCES.chat}: no chat open${fallback}`,
     }
   }
@@ -319,18 +325,27 @@
     return node
   }
 
-  /** The bar, with a tooltip on hover or keyboard focus naming what it measures. */
-  const bar = height => {
+  /**
+   * The bar, with a tooltip on hover or keyboard focus naming what it
+   * measures. It fills as usage grows, or with the fuel-gauge fill starts full
+   * and drains; its colour always follows how much is used. Vertical in the
+   * Left and Right panels, filling from the bottom.
+   */
+  const bar = (thickness, vertical = false) => {
     const { pct, label, detail } = barReading()
-    const shown = UM.clamp(pct, 0, 100)
+    const used = UM.clamp(pct, 0, 100)
+    const shown = settings.barFill === 'remaining' ? 100 - used : used
+    const fill = vertical
+      ? { height: `${shown}%`, width: '100%', background: UM.blendColor(used, settings) }
+      : { width: `${shown}%`, background: UM.blendColor(used, settings) }
     return el(
       'div',
-      { class: 'um-bar-wrap' },
+      { class: `um-bar-wrap${vertical ? ' um-vertical' : ''}` },
       el(
         'div',
         {
           class: 'um-bar',
-          style: { height: `${height}px` },
+          style: vertical ? { width: `${thickness}px` } : { height: `${thickness}px` },
           role: 'progressbar',
           tabindex: 0,
           'aria-label': label,
@@ -338,8 +353,9 @@
           'aria-valuemin': 0,
           'aria-valuemax': 100,
           'aria-valuenow': Math.round(shown),
+          ...(vertical ? { 'aria-orientation': 'vertical' } : {}),
         },
-        el('div', { class: 'um-bar-fill', style: { width: `${shown}%`, background: UM.blendColor(shown, settings) } }),
+        el('div', { class: 'um-bar-fill', style: fill }),
       ),
       el('div', { class: 'um-tip', 'aria-hidden': 'true' }, detail),
     )
@@ -509,12 +525,17 @@
       focusLater('.um-icon[data-role="shrink"], .um-icon[data-role="grow"]')
     }
 
+    // Left and Right: a vertical bar on the panel's outer edge, the tiles on
+    // the side nearest the conversation.
+    const isSide = settings.position === 'left' || settings.position === 'right'
+
     if (settings.isMinimized) {
       return el(
         'section',
         { id: ROOT_ID, class: 'um-root um-minimized', 'aria-label': 'Usage gauge (minimized)' },
-        bar(mini),
-        iconButton('+', 'Show the usage gauge', grow, { 'data-role': 'grow' }),
+        ...(isSide
+          ? [iconButton('+', 'Show the usage gauge', grow, { 'data-role': 'grow' }), bar(mini, true)]
+          : [bar(mini), iconButton('+', 'Show the usage gauge', grow, { 'data-role': 'grow' })]),
         live,
       )
     }
@@ -565,6 +586,15 @@
                 settings.thickness,
                 thickness => save({ thickness }),
               ),
+              optionGroup(
+                'Bar fills',
+                [
+                  ['used', 'Used'],
+                  ['remaining', 'Remaining'],
+                ],
+                settings.barFill,
+                barFill => save({ barFill }),
+              ),
               optionGroup('Position', Object.entries(UM.POSITIONS), settings.position, position => save({ position })),
               optionGroup(
                 'Colours',
@@ -603,6 +633,17 @@
             ),
           )
         : null
+
+    if (isSide) {
+      const main = el('div', { class: 'um-side-main' }, row, notice(), arrange.isOn ? arrangePanel(all) : null, details)
+      const vbar = bar(full, true)
+      return el(
+        'section',
+        { id: ROOT_ID, class: 'um-root', 'aria-label': 'Usage gauge' },
+        el('div', { class: 'um-side-body' }, ...(settings.position === 'right' ? [main, vbar] : [vbar, main])),
+        live,
+      )
+    }
 
     return el(
       'section',
@@ -651,7 +692,9 @@
     return root.parentElement === document.body
   }
 
-  const SIDE_WIDTH = 236
+  const SIDE_WIDTH = 264
+  /** Minimized, a side panel is a slim column: + on top, the bar below. */
+  const SIDE_MIN_WIDTH = 36
   const GAP = 16
 
   /**
@@ -676,12 +719,14 @@
       style.bottom = ''
       return
     }
+    // Minimized, the panel is a slim column as wide as its contents.
+    const width = settings.isMinimized ? SIDE_MIN_WIDTH : SIDE_WIDTH
+    style.width = `${width}px`
     const left =
       settings.position === 'right'
-        ? Math.min(vw - SIDE_WIDTH - GAP, box.right + GAP)
-        : Math.max(GAP, box.left - GAP - SIDE_WIDTH)
+        ? Math.min(vw - width - GAP, box.right + GAP)
+        : Math.max(GAP, box.left - GAP - width)
     style.left = `${Math.round(left)}px`
-    style.width = `${SIDE_WIDTH}px`
     style.top = ''
     style.bottom = `${Math.round(Math.max(GAP, vh - box.bottom))}px`
   }

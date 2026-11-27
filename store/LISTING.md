@@ -46,6 +46,7 @@ and publish the GitHub repository so the privacy-policy and homepage links work.
 > • Reorder or hide tiles with Arrange mode
 > • Three sizes: + makes it bigger, − makes it smaller, down to a thin bar
 > • Place it above or below the message box, at the top of the chat, or as a side panel on the left or right
+> • Show what's used, or what's left: a fuel-gauge bar that starts full and drains
 > • Set how often it checks: every 1 to 15 minutes
 >
 > **More at a glance**

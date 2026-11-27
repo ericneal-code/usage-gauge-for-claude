@@ -385,3 +385,72 @@ html[data-mode='dark'] #um-usage-meter.um-float {
 #um-usage-meter.um-side .um-breakdown {
   gap: 4px 10px;
 }
+
+/* Left and Right: the tiles and a vertical bar side by side, the bar on the
+   panel's outer edge so the tiles sit nearest the conversation. */
+#um-usage-meter.um-side .um-side-body {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+}
+
+#um-usage-meter.um-side .um-side-main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+#um-usage-meter .um-bar-wrap.um-vertical {
+  flex: 0 0 auto;
+  width: auto;
+  display: flex;
+  align-self: stretch;
+  padding: 0 4px;
+  margin: 0 -4px;
+}
+
+#um-usage-meter .um-vertical .um-bar {
+  position: relative;
+  height: auto;
+  min-height: 120px;
+  flex: 1 1 auto;
+}
+
+/* The fill rises from the bottom. */
+#um-usage-meter .um-vertical .um-bar-fill {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+}
+
+/* Beside a vertical bar the tooltip opens towards the conversation. */
+#um-usage-meter.um-pos-right .um-vertical .um-tip {
+  left: auto;
+  right: calc(100% + 8px);
+  bottom: 50%;
+  transform: translateY(50%);
+}
+
+#um-usage-meter.um-pos-left .um-vertical .um-tip {
+  left: calc(100% + 8px);
+  bottom: 50%;
+  transform: translateY(50%);
+}
+
+/* Minimized as a side panel: a slim column, + above the bar. */
+#um-usage-meter.um-side.um-minimized {
+  flex-direction: column;
+  align-items: center;
+  height: 200px;
+  padding: 6px 0 10px;
+  overflow: visible;
+}
+
+#um-usage-meter.um-side.um-minimized .um-bar-wrap.um-vertical {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+}
+
+#um-usage-meter.um-side.um-minimized .um-vertical .um-bar {
+  min-height: 0;
+}

@@ -8,6 +8,7 @@
     palette: q.get('palette') || 'traffic',
     source: 'five_hour',
     ...(q.get('pos') ? { position: q.get('pos') } : {}),
+    ...(q.get('fill') ? { barFill: q.get('fill') } : {}),
   }
   const now = Date.now()
   const iso = ms => new Date(now + ms).toISOString()

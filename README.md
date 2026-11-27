@@ -17,7 +17,8 @@ It follows claude.ai's light and dark themes.
 - **Colours**: Traffic light, Claude, Colour-blind safe or Monochrome palettes, or pick your own three colours and where the blend starts.
 - **Arrange tiles**: reorder or hide the tiles. Open the details (**+**), choose **Arrange tiles**, click a tile, then click **↓** where it should go.
 - **Three sizes**: a thin bar, the tiles, or the tiles with details. **+** always makes it bigger and **−** smaller.
-- **Position**: above or below the message box, pinned to the top of the chat, or as a panel to the left or right of the message box.
+- **Position**: above or below the message box, pinned to the top of the chat, or as a panel to the left or right of the message box. Side panels stack the tiles nearest the conversation with a vertical bar on the outer edge.
+- **Bar fills**: **Used** fills up as you use more; **Remaining** starts full and drains, like a fuel gauge.
 - **Toolbar badge** with your current percentage, and a pop-up with both limits and this week's breakdown (Chats, Claude Code and so on).
 - **Alerts** when a limit passes a level you choose (80% by default).
 - **Check rate**: how often it checks your usage and the open chat (every 1, 2, 5, 10 or 15 minutes; 1 by default). It also updates when you send a message or switch chats, and pauses while its tab is in the background.
