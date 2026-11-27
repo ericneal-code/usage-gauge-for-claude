@@ -535,7 +535,7 @@
         { id: ROOT_ID, class: 'um-root um-minimized', 'aria-label': 'Usage gauge (minimized)' },
         settings.position === 'float' ? dragHandle() : null,
         ...(isSide
-          ? [iconButton('+', 'Show the usage gauge', grow, { 'data-role': 'grow' }), bar(mini, true)]
+          ? [iconButton('+', 'Show the usage gauge', grow, { 'data-role': 'grow' }), bar(full, true)]
           : settings.position === 'float'
             ? [el('div', { class: 'um-min-row' }, bar(mini), iconButton('+', 'Show the usage gauge', grow, { 'data-role': 'grow' }))]
             : [bar(mini), iconButton('+', 'Show the usage gauge', grow, { 'data-role': 'grow' })]),
@@ -756,7 +756,9 @@
       return
     }
 
-    // Left and Right. Minimized, the panel is a slim column.
+    // Left and Right: the panel spans the chat area's full height, from just
+    // below the title to the bottom of the message box, so its bar runs the
+    // whole length; the tiles card sits at the bottom, beside the message box.
     const width = settings.isMinimized ? SIDE_MIN_WIDTH : SIDE_WIDTH
     style.width = `${width}px`
     const left =
@@ -765,9 +767,8 @@
         : Math.max(GAP, box.left - GAP - width)
     const bottom = Math.max(GAP, vh - box.bottom)
     style.left = `${Math.round(left)}px`
-    style.top = ''
+    style.top = `${Math.round(top)}px`
     style.bottom = `${Math.round(bottom)}px`
-    style.maxHeight = `${Math.max(120, Math.round(vh - bottom - top))}px`
   }
 
   /**

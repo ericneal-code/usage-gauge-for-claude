@@ -519,3 +519,75 @@ html[data-mode='dark'] #um-usage-meter.um-float {
   align-items: center;
   gap: 8px;
 }
+
+/* ---- Left and Right: full-height bar -----------------------------------
+   The panel is a transparent frame spanning the chat area's full height.
+   Inside it, the tiles card sits at the bottom beside the message box and
+   the bar runs the whole length on the outer edge. The empty part of the
+   frame lets clicks through to the page. */
+
+#um-usage-meter.um-side {
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+  max-height: none;
+  overflow: visible;
+  pointer-events: none;
+}
+
+#um-usage-meter.um-side .um-side-body {
+  height: 100%;
+  gap: 10px;
+}
+
+#um-usage-meter.um-side .um-side-main {
+  align-self: flex-end;
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--um-surface);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.12), 0 0 0 1px var(--um-ring);
+  pointer-events: auto;
+}
+
+html[data-mode='dark'] #um-usage-meter.um-side .um-side-main {
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.4), 0 0 0 1px var(--um-ring);
+}
+
+#um-usage-meter.um-side .um-bar-wrap.um-vertical {
+  justify-content: center;
+  pointer-events: auto;
+}
+
+/* The bar keeps its chosen thickness rather than widening to fill. */
+#um-usage-meter.um-side .um-vertical .um-bar {
+  flex: 0 0 auto;
+  min-height: 0;
+  box-shadow: 0 0 0 1px var(--um-ring);
+}
+
+/* Minimized: just + above the full-length bar. */
+#um-usage-meter.um-side.um-minimized {
+  height: auto;
+  padding: 0;
+  gap: 8px;
+}
+
+#um-usage-meter.um-side.um-minimized .um-icon {
+  flex: 0 0 auto;
+  border-radius: 999px;
+  background: var(--um-surface);
+  box-shadow: 0 0 0 1px var(--um-ring);
+  pointer-events: auto;
+}
+
+/* The vertical bar's tooltip: full width and readable, opening toward the
+   conversation, beside the middle of the bar. */
+#um-usage-meter .um-vertical .um-tip {
+  width: max-content;
+  max-width: 280px;
+  white-space: normal;
+  text-align: left;
+}
