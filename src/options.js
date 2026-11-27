@@ -24,7 +24,7 @@
   }
 
   const draw = () => {
-    for (const name of ['source', 'thickness', 'palette', 'checkMinutes']) {
+    for (const name of ['source', 'thickness', 'palette', 'checkMinutes', 'position']) {
       for (const input of document.querySelectorAll(`input[name="${name}"]`)) input.checked = input.value === String(settings[name])
     }
     for (const sw of document.querySelectorAll('.swatch')) {

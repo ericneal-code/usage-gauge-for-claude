@@ -41,7 +41,12 @@
     advanced: true,
     /** How often to check usage and the open chat, in minutes. */
     checkMinutes: 1,
+    /** Where the gauge sits: above or below the message box, or floating at the top, left or right. */
+    position: 'above',
   }
+
+  /** The positions offered, with their labels. */
+  const POSITIONS = { above: 'Above', below: 'Below', top: 'Top', left: 'Left', right: 'Right' }
 
   /** The check rates offered, in minutes. */
   const CHECK_RATES = [1, 2, 5, 10, 15]
@@ -97,6 +102,7 @@
     s.alertAt = clamp(Math.round(Number(s.alertAt) || DEFAULT_SETTINGS.alertAt), 10, 100)
     s.order = Array.isArray(s.order) ? s.order.filter(k => typeof k === 'string') : []
     s.hidden = Array.isArray(s.hidden) ? s.hidden.filter(k => typeof k === 'string') : []
+    if (!(s.position in POSITIONS)) s.position = DEFAULT_SETTINGS.position
     if (!CHECK_RATES.includes(Number(s.checkMinutes))) s.checkMinutes = DEFAULT_SETTINGS.checkMinutes
     s.checkMinutes = Number(s.checkMinutes)
     for (const k of ['isMinimized', 'showBadge', 'alertsOn', 'advanced']) s[k] = Boolean(s[k])
@@ -281,5 +287,6 @@
     priceFor,
     modelName,
     CHECK_RATES,
+    POSITIONS,
   }
 })()

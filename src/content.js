@@ -565,6 +565,7 @@
                 settings.thickness,
                 thickness => save({ thickness }),
               ),
+              optionGroup('Position', Object.entries(UM.POSITIONS), settings.position, position => save({ position })),
               optionGroup(
                 'Colours',
                 [...Object.entries(UM.PALETTES).map(([k, p]) => [k, p.name]), ['custom', 'Custom']],
@@ -633,6 +634,58 @@
     return input.closest('fieldset') || input.closest('form') || null
   }
 
+  /** Top, left and right float over the page; above and below sit in its flow. */
+  const isFloating = () => settings.position === 'top' || settings.position === 'left' || settings.position === 'right'
+
+  /** The classes that lay the gauge out for its position. */
+  const positionClass = () =>
+    `um-pos-${settings.position}${isFloating() ? ' um-float' : ''}${
+      settings.position === 'left' || settings.position === 'right' ? ' um-side' : ''
+    }`
+
+  /** Whether the gauge is where its position says, so a redraw can be skipped. */
+  const isPlaced = (root, composer) => {
+    if (!root || !composer) return false
+    if (settings.position === 'above') return root.nextElementSibling === composer
+    if (settings.position === 'below') return composer.nextElementSibling === root
+    return root.parentElement === document.body
+  }
+
+  const SIDE_WIDTH = 236
+  const GAP = 16
+
+  /**
+   * Places a floating gauge against the message box: Top across the top of
+   * the chat column, Left or Right beside the message box with their bottoms
+   * aligned. Where the window has no room beside it, it stays inside the
+   * window's edge, over the page.
+   */
+  const placeFloating = composer => {
+    const root = document.getElementById(ROOT_ID)
+    if (!root || !composer || !isFloating()) return
+    const box = composer.getBoundingClientRect()
+    const vw = document.documentElement.clientWidth
+    const vh = document.documentElement.clientHeight
+    const style = root.style
+    if (settings.position === 'top') {
+      const header = document.querySelector('header')
+      const headerBottom = header ? Math.max(0, header.getBoundingClientRect().bottom) : 0
+      style.left = `${Math.round(box.left)}px`
+      style.width = `${Math.round(box.width)}px`
+      style.top = `${Math.round(headerBottom + 8)}px`
+      style.bottom = ''
+      return
+    }
+    const left =
+      settings.position === 'right'
+        ? Math.min(vw - SIDE_WIDTH - GAP, box.right + GAP)
+        : Math.max(GAP, box.left - GAP - SIDE_WIDTH)
+    style.left = `${Math.round(left)}px`
+    style.width = `${SIDE_WIDTH}px`
+    style.top = ''
+    style.bottom = `${Math.round(Math.max(GAP, vh - box.bottom))}px`
+  }
+
   const render = () => {
     try {
       const composer = findComposer()
@@ -643,8 +696,14 @@
       }
       const hadFocus = old && old.contains(document.activeElement)
       const next = build()
+      next.className += ` ${positionClass()}`
       if (old && old.parentElement) old.replaceWith(next)
-      if (next.nextElementSibling !== composer) composer.parentElement.insertBefore(next, composer)
+      if (!isPlaced(next, composer)) {
+        if (settings.position === 'above') composer.parentElement.insertBefore(next, composer)
+        else if (settings.position === 'below') composer.parentElement.insertBefore(next, composer.nextSibling)
+        else document.body.append(next)
+      }
+      placeFloating(composer)
       if (hadFocus && !next.contains(document.activeElement)) focusLater('button')
       liveMessage = ''
     } catch {
@@ -696,9 +755,14 @@
         onNavigate()
         const composer = findComposer()
         const root = document.getElementById(ROOT_ID)
-        if (composer && (!root || root.nextElementSibling !== composer)) render()
+        if (composer && !isPlaced(root, composer)) render()
+        else if (!composer && root) root.remove()
+        else placeFloating(composer)
       })
     }).observe(document.body, { childList: true, subtree: true })
+
+    // A floating gauge follows the message box as the window changes size.
+    window.addEventListener('resize', () => placeFloating(findComposer()))
 
     // Refresh soon after a message is sent.
     document.addEventListener(

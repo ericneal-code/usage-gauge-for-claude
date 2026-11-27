@@ -13,7 +13,7 @@ and publish the GitHub repository so the privacy-policy and homepage links work.
 | Field | Value |
 |---|---|
 | Name | Usage Gauge for Claude |
-| Version | 1.1.0 |
+| Version | 1.2.0 |
 | Category | Chrome: **Productivity** (sub-category: Tools). Firefox: **Productivity**, also **Other** if allowed a second |
 | Language | English |
 | Homepage | https://github.com/ericneal-code/usage-gauge-for-claude |
@@ -45,6 +45,7 @@ and publish the GitHub repository so the privacy-policy and homepage links work.
 > • Pick a palette (Traffic light, Claude, Colour-blind safe, Monochrome) or your own colours
 > • Reorder or hide tiles with Arrange mode
 > • Three sizes: + makes it bigger, − makes it smaller, down to a thin bar
+> • Place it above or below the message box, at the top of the chat, or as a side panel on the left or right
 > • Set how often it checks: every 1 to 15 minutes
 >
 > **More at a glance**
