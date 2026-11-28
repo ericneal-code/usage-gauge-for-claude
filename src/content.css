@@ -610,16 +610,6 @@ html[data-mode='dark'] #um-usage-meter.um-side {
   min-width: 0;
 }
 
-/* The side bar can be dragged sideways between its two snaps. */
-#um-usage-meter.um-side .um-bar-wrap.um-vertical {
-  cursor: ew-resize;
-  touch-action: none;
-}
-
-#um-usage-meter.um-side.um-dragging .um-bar-wrap.um-vertical {
-  cursor: grabbing;
-}
-
 #um-usage-meter.um-side.um-dragging .um-tip {
   visibility: hidden;
 }
@@ -645,6 +635,12 @@ html[data-mode='dark'] #um-usage-meter.um-side {
   font-family: inherit;
 }
 
+/* While dragging, the closed hand shows wherever the pointer goes. */
+html.um-dock-grabbing,
+html.um-dock-grabbing * {
+  cursor: grabbing !important;
+}
+
 /* Hidden in place while it is being dragged, keeping its room in the page. */
 #um-usage-meter.um-lifted {
   opacity: 0;
@@ -654,6 +650,7 @@ html[data-mode='dark'] #um-usage-meter.um-side {
 
 #um-usage-meter .um-bar-wrap {
   cursor: grab;
+  touch-action: none;
 }
 
 .um-dock-layer {

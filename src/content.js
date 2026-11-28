@@ -1059,6 +1059,7 @@
     const grabX = UM.clamp(e.clientX - from.left, 24, GHOST_WIDTH - 24)
     dock = { root, ghost, layer, zones, target: null, grabX, grabY: 18, live: detail }
     root.classList.add('um-lifted')
+    document.documentElement.classList.add('um-dock-grabbing')
     requestAnimationFrame(() => {
       layer.classList.add('um-dock-shown')
       ghost.classList.add('um-dock-lifted')
@@ -1116,6 +1117,7 @@
     dock = null
     layer.classList.remove('um-dock-shown')
     const quick = reducedMotion()
+    document.documentElement.classList.remove('um-dock-grabbing')
     const cleanup = () => {
       ghost.remove()
       layer.remove()
