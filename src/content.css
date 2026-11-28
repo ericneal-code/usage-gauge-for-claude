@@ -628,3 +628,245 @@ html[data-mode='dark'] #um-usage-meter.um-side {
   outline: 2px solid var(--um-focus);
   outline-offset: 2px;
 }
+
+/* ---- drag to dock -------------------------------------------------------
+   Dragging lifts the gauge into a card that follows the pointer; every
+   place it can dock shows as an outline, and the one in reach lights up in
+   Claude's orange. */
+
+.um-dock-layer,
+.um-dock-ghost {
+  --um-surface: hsl(var(--bg-000, 0 0% 100%));
+  --um-text: hsl(var(--text-100, 0 0% 7%));
+  --um-muted: hsl(var(--text-400, 0 0% 47%));
+  --um-ring: hsl(var(--border-300, 0 0% 12%) / 0.14);
+  --um-track: hsl(var(--bg-400, 0 0% 90%));
+  --um-accent: #d97757;
+  font-family: inherit;
+}
+
+/* Hidden in place while it is being dragged, keeping its room in the page. */
+#um-usage-meter.um-lifted {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+
+#um-usage-meter .um-bar-wrap {
+  cursor: grab;
+}
+
+.um-dock-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+.um-dock-layer.um-dock-shown {
+  opacity: 1;
+}
+
+.um-dock-zone {
+  position: fixed;
+  box-sizing: border-box;
+  border: 1.5px dashed hsl(var(--text-400, 0 0% 47%) / 0.55);
+  border-radius: 12px;
+  background: hsl(var(--bg-300, 0 0% 94%) / 0.45);
+  scale: 0.97;
+  transition: scale 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.2), background-color 0.18s ease, border-color 0.18s ease,
+    box-shadow 0.22s ease, opacity 0.18s ease;
+}
+
+.um-dock-shown .um-dock-zone {
+  scale: 1;
+}
+
+.um-dock-zone-v {
+  border-radius: 999px;
+}
+
+.um-dock-zone-label {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--um-surface);
+  box-shadow: 0 0 0 1px var(--um-ring);
+  color: var(--um-muted);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+/* A side zone's label runs down the zone, so it never spills past it. */
+.um-dock-zone-v .um-dock-zone-label {
+  writing-mode: vertical-rl;
+  padding: 9px 2px;
+}
+
+.um-dock-zone.um-dock-active {
+  border: 2px solid var(--um-accent);
+  background: rgb(217 119 87 / 0.14);
+  box-shadow: 0 0 0 5px rgb(217 119 87 / 0.16), 0 10px 30px rgb(217 119 87 / 0.25);
+  scale: 1.02;
+  animation: um-dock-pulse 1.2s ease-in-out infinite;
+}
+
+.um-dock-zone.um-dock-active .um-dock-zone-label {
+  background: var(--um-accent);
+  color: #fff;
+  box-shadow: none;
+}
+
+@keyframes um-dock-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 5px rgb(217 119 87 / 0.16), 0 10px 30px rgb(217 119 87 / 0.25);
+  }
+  50% {
+    box-shadow: 0 0 0 9px rgb(217 119 87 / 0.08), 0 10px 34px rgb(217 119 87 / 0.32);
+  }
+}
+
+/* Alt held, or snapping off: the zones step back. */
+.um-dock-layer.um-dock-free .um-dock-zone {
+  opacity: 0.3;
+}
+
+/* The card that follows the pointer. */
+.um-dock-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 2147483001;
+  box-sizing: border-box;
+  width: 240px;
+  padding: 0 12px 10px;
+  border-radius: 14px;
+  background: var(--um-surface);
+  color: var(--um-text);
+  box-shadow: 0 0 0 1px var(--um-ring), 0 6px 16px rgba(0, 0, 0, 0.12);
+  font-size: 12px;
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 0;
+  scale: 0.96;
+  transition: opacity 0.16s ease, scale 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.3), rotate 0.22s ease,
+    box-shadow 0.22s ease;
+}
+
+.um-dock-ghost.um-dock-lifted {
+  opacity: 1;
+  scale: 1.03;
+  rotate: -1.5deg;
+  box-shadow: 0 0 0 1px var(--um-ring), 0 22px 50px rgba(0, 0, 0, 0.24), 0 6px 14px rgba(0, 0, 0, 0.12);
+}
+
+/* Over a zone: it straightens and tucks in, ready to drop. */
+.um-dock-ghost.um-dock-over {
+  rotate: 0deg;
+  scale: 0.98;
+  box-shadow: 0 0 0 2px var(--um-accent), 0 14px 34px rgb(217 119 87 / 0.3);
+}
+
+.um-dock-ghost-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 -12px 8px;
+  padding: 7px 12px 6px;
+  border-bottom: 1px solid var(--um-ring);
+  color: var(--um-muted);
+}
+
+.um-dock-grip {
+  letter-spacing: -1px;
+}
+
+.um-dock-ghost-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--um-track);
+  overflow: hidden;
+}
+
+.um-dock-ghost-fill {
+  height: 100%;
+  border-radius: 999px;
+}
+
+.um-dock-hint {
+  margin-top: 8px;
+  color: var(--um-muted);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.um-dock-ghost.um-dock-over .um-dock-hint {
+  color: var(--um-accent);
+  font-weight: 600;
+}
+
+/* Dropping: it glides into place (a zone's shape, or back home). */
+.um-dock-ghost.um-dock-settling {
+  transition: transform 0.26s cubic-bezier(0.2, 0.8, 0.2, 1), width 0.26s cubic-bezier(0.2, 0.8, 0.2, 1),
+    height 0.26s cubic-bezier(0.2, 0.8, 0.2, 1), rotate 0.2s ease, scale 0.2s ease, opacity 0.26s ease,
+    border-radius 0.26s ease;
+  rotate: 0deg;
+  scale: 1;
+}
+
+.um-dock-ghost.um-dock-into {
+  border-radius: 12px;
+  opacity: 0.85;
+}
+
+.um-dock-ghost.um-dock-into > * {
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.um-dock-ghost.um-dock-fading {
+  opacity: 0;
+  scale: 1;
+  rotate: 0deg;
+}
+
+/* Docked: a soft settle into place. */
+#um-usage-meter.um-dock-in {
+  animation: um-dock-in 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+}
+
+@keyframes um-dock-in {
+  from {
+    opacity: 0;
+    scale: 0.97;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+/* With reduced motion: fades only, no movement, tilt or pulse. */
+@media (prefers-reduced-motion: reduce) {
+  .um-dock-zone,
+  .um-dock-ghost,
+  .um-dock-ghost.um-dock-settling {
+    transition: opacity 0.12s ease;
+    scale: 1;
+    rotate: 0deg;
+  }
+  .um-dock-zone.um-dock-active {
+    animation: none;
+  }
+  #um-usage-meter.um-dock-in {
+    animation: none;
+  }
+}

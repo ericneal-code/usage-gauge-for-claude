@@ -338,14 +338,15 @@
     const fill = vertical
       ? { height: `${shown}%`, width: '100%', background: UM.blendColor(used, settings) }
       : { width: `${shown}%`, background: UM.blendColor(used, settings) }
-    // A side panel's bar can be dragged (or moved with ←/→) between its two
-    // snaps; its tooltip opens on the side with room.
+    // Any bar can be dragged to lift the gauge and dock it elsewhere (see
+    // dockDragStart); a side panel's bar also switches sides with ←/→. A
+    // side bar's tooltip opens on the side with room.
     const side = vertical ? sideBarControls() : null
     return el(
       'div',
       {
         class: `um-bar-wrap${vertical ? ` um-vertical ${side.tipClass}` : ''}`,
-        ...(side ? { onpointerdown: side.onpointerdown } : {}),
+        onpointerdown: dockDragStart,
       },
       el(
         'div',
@@ -354,7 +355,9 @@
           style: vertical ? { width: `${thickness}px` } : { height: `${thickness}px` },
           role: 'progressbar',
           tabindex: 0,
-          'aria-label': vertical ? `${label}. Drag sideways or use the arrow keys to move the bar.` : label,
+          'aria-label': vertical
+            ? `${label}. Drag it to move the gauge, or use the arrow keys to switch the bar's side.`
+            : `${label}. Drag it to move the gauge.`,
           'aria-valuetext': detail,
           'aria-valuemin': 0,
           'aria-valuemax': 100,
@@ -363,7 +366,7 @@
         },
         el('div', { class: 'um-bar-fill', style: fill }),
       ),
-      el('div', { class: 'um-tip', 'aria-hidden': 'true' }, vertical ? `${detail} · drag to move` : detail),
+      el('div', { class: 'um-tip', 'aria-hidden': 'true' }, `${detail} · drag to move`),
     )
   }
 
@@ -376,10 +379,9 @@
   const sideBarFirst = () => (placement === 'left') === (settings.sideSnap === 'edge')
 
   /**
-   * Dragging a side panel's bar: it follows the pointer sideways, then snaps
-   * to whichever spot is nearer, the chat area's edge or next to the
-   * conversation. A movement of a few pixels is a click, not a drag. With the
-   * bar focused, ← and → move it to the snap on that side.
+   * A side panel's bar from the keyboard: with it focused, ← and → move it to
+   * the spot on that side (the chat area's edge, or next to the
+   * conversation). Dragging it is handled by dockDragStart, like every bar.
    */
   const sideBarControls = () => {
     const snapTo = sideSnap => {
@@ -393,53 +395,6 @@
     const leftSnap = placement === 'left' ? 'edge' : 'near'
     const rightSnap = placement === 'left' ? 'near' : 'edge'
 
-    const onpointerdown = ev => {
-      if (ev.button !== 0) return
-      const wrap = ev.currentTarget
-      const root = document.getElementById(ROOT_ID)
-      const composer = findComposer()
-      if (!root || !composer) return
-      const box = composer.getBoundingClientRect()
-      const area = chatArea(document.documentElement.clientWidth)
-      // The bar's two snaps, as screen x positions of its center.
-      const edgeX = placement === 'left' ? area.left + EDGE + SIDE_MIN_WIDTH / 2 : area.right - EDGE - SIDE_MIN_WIDTH / 2
-      const nearX = placement === 'left' ? box.left - GAP - SIDE_MIN_WIDTH / 2 : box.right + GAP + SIDE_MIN_WIDTH / 2
-      const startX = ev.clientX
-      const lo = Math.min(edgeX, nearX)
-      const hi = Math.max(edgeX, nearX)
-      // Minimized, the whole slim column moves; open, just the bar within the panel.
-      const moving = settings.isMinimized ? root : wrap
-      let dragging = false
-      wrap.setPointerCapture(ev.pointerId)
-      const move = e => {
-        const dx = e.clientX - startX
-        if (!dragging && Math.abs(dx) < 5) return
-        if (!dragging) {
-          dragging = true
-          root.classList.add('um-dragging')
-        }
-        const rect = wrap.getBoundingClientRect()
-        const center = rect.left + rect.width / 2 - (parseFloat(moving.dataset.dx) || 0)
-        const limited = UM.clamp(center + dx, lo, hi) - center
-        moving.dataset.dx = String(limited)
-        moving.style.transform = `translateX(${limited}px)`
-      }
-      const up = e => {
-        wrap.removeEventListener('pointermove', move)
-        wrap.removeEventListener('pointerup', up)
-        wrap.removeEventListener('pointercancel', up)
-        root.classList.remove('um-dragging')
-        moving.style.transform = ''
-        delete moving.dataset.dx
-        if (!dragging) return
-        const x = UM.clamp(e.clientX, lo, hi)
-        snapTo(Math.abs(x - edgeX) <= Math.abs(x - nearX) ? 'edge' : 'near')
-      }
-      wrap.addEventListener('pointermove', move)
-      wrap.addEventListener('pointerup', up)
-      wrap.addEventListener('pointercancel', up)
-    }
-
     const onkeydown = ev => {
       if (ev.key === 'ArrowLeft') snapTo(leftSnap)
       else if (ev.key === 'ArrowRight') snapTo(rightSnap)
@@ -449,7 +404,7 @@
 
     // The tooltip opens toward the side with room: rightward when the bar is
     // the left end of its panel (or column), leftward when it is the right end.
-    return { onpointerdown, onkeydown, tipClass: sideBarFirst() ? 'um-tip-right' : 'um-tip-left' }
+    return { onkeydown, tipClass: sideBarFirst() ? 'um-tip-right' : 'um-tip-left' }
   }
 
   const cell = t =>
@@ -911,45 +866,13 @@
   }
 
   /**
-   * The floating window's title strip: drag it to move the window, or focus
-   * it and use the arrow keys (Shift for bigger steps). Where it ends up is
-   * saved.
+   * The floating window's title strip: drag it to move the window or dock it
+   * (dockDragStart), or focus it and use the arrow keys (Shift for bigger
+   * steps). Where it ends up is saved.
    */
   const dragHandle = () => {
     const moveTo = (x, y) => save({ floatX: Math.round(x), floatY: Math.round(y) })
-    const onpointerdown = ev => {
-      if (ev.button !== 0) return
-      const root = document.getElementById(ROOT_ID)
-      if (!root) return
-      const rect = root.getBoundingClientRect()
-      const dx = ev.clientX - rect.left
-      const dy = ev.clientY - rect.top
-      const handle = ev.currentTarget
-      handle.setPointerCapture(ev.pointerId)
-      root.classList.add('um-dragging')
-      let x = rect.left
-      let y = rect.top
-      const move = e => {
-        const vw = document.documentElement.clientWidth
-        const vh = document.documentElement.clientHeight
-        x = UM.clamp(e.clientX - dx, EDGE, vw - rect.width - EDGE)
-        y = UM.clamp(e.clientY - dy, EDGE, vh - rect.height - EDGE)
-        root.style.left = `${Math.round(x)}px`
-        root.style.top = `${Math.round(y)}px`
-      }
-      const up = () => {
-        handle.removeEventListener('pointermove', move)
-        handle.removeEventListener('pointerup', up)
-        handle.removeEventListener('pointercancel', up)
-        root.classList.remove('um-dragging')
-        moveTo(x, y)
-        focusLater('.um-drag')
-      }
-      handle.addEventListener('pointermove', move)
-      handle.addEventListener('pointerup', up)
-      handle.addEventListener('pointercancel', up)
-      ev.preventDefault()
-    }
+    const onpointerdown = dockDragStart
     const onkeydown = ev => {
       const step = ev.shiftKey ? 40 : 10
       const delta = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[ev.key]
@@ -975,7 +898,269 @@
     )
   }
 
+  // ---- drag to dock ----------------------------------------------------------
+  //
+  // Drag any bar (or the floating window's title strip) and the gauge lifts
+  // into a small floating card that follows the pointer. Every place it can
+  // dock shows as a faint outline; near one, it lights up, and releasing
+  // there docks the gauge with a glide into place. Released anywhere else it
+  // floats where it was dropped. Alt while dragging (or the "Snap to
+  // positions when dragging" setting off) keeps it floating; Esc cancels.
+
+  /** The drag under way, or null. While set, the page's redraws wait. */
+  let dock = null
+  /** Set by a drop: the next drawing of the gauge plays its settle-in animation. */
+  let justDocked = false
+
+  const DOCK_SNAP_DISTANCE = 64
+  const GHOST_WIDTH = 240
+  const BAND = 34
+
+  const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+  /**
+   * Where the gauge could dock now, each a screen rectangle with its
+   * position, Left/Right spot and label, measured from the live page.
+   */
+  const dockZones = composer => {
+    const box = composer.getBoundingClientRect()
+    const vw = document.documentElement.clientWidth
+    const vh = document.documentElement.clientHeight
+    const area = chatArea(vw)
+    const top = headerBottom() + EDGE
+    const zones = [
+      { pos: 'top', label: 'Top', left: box.left, top, width: box.width, height: BAND },
+      { pos: 'above', label: 'Above', left: box.left, top: box.top - EDGE - BAND, width: box.width, height: BAND },
+      {
+        pos: 'below',
+        label: 'Below',
+        left: box.left,
+        top: Math.min(box.bottom + EDGE, vh - BAND - 4),
+        width: box.width,
+        height: BAND,
+      },
+    ]
+    const sideHeight = Math.max(80, box.bottom - top)
+    const side = (pos, snap, x, note) => ({ pos, snap, label: `${pos === 'left' ? 'Left' : 'Right'}`, note, left: x, top, width: SIDE_MIN_WIDTH, height: sideHeight })
+    const leftEdge = area.left + EDGE
+    const leftNear = box.left - GAP - SIDE_MIN_WIDTH
+    const rightNear = box.right + GAP
+    const rightEdge = area.right - EDGE - SIDE_MIN_WIDTH
+    // A side only offers its spots where the gauge would really fit there (the
+    // same test that placement uses); when the two spots would nearly touch,
+    // it offers just the edge.
+    const need = settings.isMinimized ? SIDE_MIN_WIDTH : SIDE_MIN_CARD
+    if (leftNear >= leftEdge && sideRoom(composer, 'left') >= need) {
+      zones.push(side('left', 'edge', leftEdge, 'at the edge'))
+      if (leftNear - leftEdge > SIDE_MIN_WIDTH + 12) zones.push(side('left', 'near', leftNear, 'next to the chat'))
+    }
+    if (rightEdge >= rightNear && sideRoom(composer, 'right') >= need) {
+      zones.push(side('right', 'edge', rightEdge, 'at the edge'))
+      if (rightEdge - rightNear > SIDE_MIN_WIDTH + 12) zones.push(side('right', 'near', rightNear, 'next to the chat'))
+    }
+    return zones
+  }
+
+  /** How far a point is from a rectangle; 0 inside it. */
+  const distanceTo = (x, y, z) =>
+    Math.hypot(Math.max(z.left - x, 0, x - (z.left + z.width)), Math.max(z.top - y, 0, y - (z.top + z.height)))
+
+  const zoneName = z => (z.note ? `${z.label} · ${z.note}` : z.label)
+
+  /**
+   * Pointer down on a bar or the title strip: nothing happens until it moves
+   * a few pixels, so a click stays a click (focus, tooltip, keyboard).
+   */
+  const dockDragStart = ev => {
+    if (ev.button !== 0 || dock) return
+    const source = ev.currentTarget
+    const startX = ev.clientX
+    const startY = ev.clientY
+    let started = false
+    let last = { x: startX, y: startY, alt: ev.altKey }
+    try {
+      source.setPointerCapture(ev.pointerId)
+    } catch {}
+
+    const move = e => {
+      last = { x: e.clientX, y: e.clientY, alt: e.altKey }
+      if (!started) {
+        if (Math.hypot(e.clientX - startX, e.clientY - startY) < 6) return
+        started = dockBegin(e)
+        if (!started) return finish()
+      }
+      dockMove(last)
+    }
+    const key = e => {
+      if (!started) return
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        finish()
+        dockEnd(true)
+      } else if (e.key === 'Alt') {
+        e.preventDefault()
+        last = { ...last, alt: e.type === 'keydown' }
+        dockMove(last)
+      }
+    }
+    const up = () => {
+      finish()
+      if (started) dockEnd(false)
+    }
+    const finish = () => {
+      source.removeEventListener('pointermove', move)
+      source.removeEventListener('pointerup', up)
+      source.removeEventListener('pointercancel', up)
+      window.removeEventListener('keydown', key, true)
+      window.removeEventListener('keyup', key, true)
+    }
+    source.addEventListener('pointermove', move)
+    source.addEventListener('pointerup', up)
+    source.addEventListener('pointercancel', up)
+    window.addEventListener('keydown', key, true)
+    window.addEventListener('keyup', key, true)
+  }
+
+  /** Lifts the gauge: hides it in place, shows the card and the zones. */
+  const dockBegin = e => {
+    const root = document.getElementById(ROOT_ID)
+    const composer = findComposer()
+    if (!root || !composer) return false
+    const from = root.getBoundingClientRect()
+    const { pct, detail } = barReading()
+    const used = UM.clamp(pct, 0, 100)
+    const shown = settings.barFill === 'remaining' ? 100 - used : used
+
+    // The card: a small floating gauge (title strip and bar), held where the
+    // pointer took hold of it.
+    const ghost = el(
+      'div',
+      { class: 'um-dock-ghost', 'aria-hidden': 'true' },
+      el('div', { class: 'um-dock-ghost-title' }, el('span', { class: 'um-dock-grip' }, '⠿'), 'Usage gauge'),
+      el(
+        'div',
+        { class: 'um-dock-ghost-bar' },
+        el('div', { class: 'um-dock-ghost-fill', style: { width: `${shown}%`, background: UM.blendColor(used, settings) } }),
+      ),
+      el('div', { class: 'um-dock-hint' }),
+    )
+    const layer = el('div', { class: 'um-dock-layer', 'aria-hidden': 'true' })
+    const zones = settings.dragSnap ? dockZones(composer) : []
+    for (const z of zones) {
+      z.node = el(
+        'div',
+        {
+          class: `um-dock-zone ${z.width < z.height ? 'um-dock-zone-v' : 'um-dock-zone-h'}`,
+          style: { left: `${z.left}px`, top: `${z.top}px`, width: `${z.width}px`, height: `${z.height}px` },
+        },
+        el('span', { class: 'um-dock-zone-label' }, zoneName(z)),
+      )
+      layer.append(z.node)
+    }
+    document.body.append(layer, ghost)
+
+    // Where in the card the pointer holds it: as far in as it held the gauge, within reason.
+    const grabX = UM.clamp(e.clientX - from.left, 24, GHOST_WIDTH - 24)
+    dock = { root, ghost, layer, zones, target: null, grabX, grabY: 18, live: detail }
+    root.classList.add('um-lifted')
+    requestAnimationFrame(() => {
+      layer.classList.add('um-dock-shown')
+      ghost.classList.add('um-dock-lifted')
+    })
+    return true
+  }
+
+  /** Follows the pointer; lights the nearest zone in reach unless snapping is off. */
+  const dockMove = ({ x, y, alt }) => {
+    if (!dock) return
+    const vw = document.documentElement.clientWidth
+    const vh = document.documentElement.clientHeight
+    const left = UM.clamp(x - dock.grabX, EDGE, vw - GHOST_WIDTH - EDGE)
+    const top = UM.clamp(y - dock.grabY, EDGE, vh - 60 - EDGE)
+    dock.ghost.style.transform = `translate3d(${Math.round(left)}px, ${Math.round(top)}px, 0)`
+    dock.pos = { left, top }
+
+    const free = alt || !settings.dragSnap
+    let target = null
+    if (!free) {
+      let best = DOCK_SNAP_DISTANCE
+      for (const z of dock.zones) {
+        const d = distanceTo(x, y, z)
+        if (d < best) {
+          best = d
+          target = z
+        }
+      }
+    }
+    if (target !== dock.target) {
+      if (dock.target) dock.target.node.classList.remove('um-dock-active')
+      if (target) target.node.classList.add('um-dock-active')
+      dock.target = target
+    }
+    dock.layer.classList.toggle('um-dock-free', free)
+    dock.ghost.classList.toggle('um-dock-over', Boolean(target))
+    dock.ghost.querySelector('.um-dock-hint').textContent = target
+      ? `Release to dock: ${zoneName(target)}`
+      : free
+        ? 'Release to keep it floating here'
+        : settings.dragSnap
+          ? 'Release to float here · hold Alt to skip snapping'
+          : 'Release to float here'
+  }
+
+  /**
+   * Ends the drag: cancelled, the card glides back to where the gauge was;
+   * over a zone, it glides into the zone and the gauge docks there;
+   * anywhere else, the gauge becomes a floating window where the card is.
+   */
+  const dockEnd = cancelled => {
+    if (!dock) return
+    const { root, ghost, layer, target } = dock
+    const pos = dock.pos || { left: 0, top: 0 }
+    dock = null
+    layer.classList.remove('um-dock-shown')
+    const quick = reducedMotion()
+    const cleanup = () => {
+      ghost.remove()
+      layer.remove()
+    }
+
+    if (cancelled) {
+      const r = root.getBoundingClientRect()
+      ghost.classList.add('um-dock-settling')
+      ghost.style.transform = `translate3d(${Math.round(r.left)}px, ${Math.round(r.top)}px, 0)`
+      setTimeout(() => {
+        root.classList.remove('um-lifted')
+        cleanup()
+      }, quick ? 0 : 220)
+      return
+    }
+
+    if (target) {
+      // Glide into the zone, taking its shape, then dock.
+      ghost.classList.add('um-dock-settling', 'um-dock-into')
+      ghost.style.transform = `translate3d(${Math.round(target.left)}px, ${Math.round(target.top)}px, 0)`
+      ghost.style.width = `${Math.round(target.width)}px`
+      ghost.style.height = `${Math.round(target.height)}px`
+      setTimeout(() => {
+        justDocked = true
+        liveMessage = `Usage gauge docked: ${zoneName(target)}.`
+        save({ position: target.pos, ...(target.snap ? { sideSnap: target.snap } : {}) })
+        requestAnimationFrame(cleanup)
+      }, quick ? 0 : 260)
+      return
+    }
+
+    // No zone: float where it was dropped.
+    justDocked = true
+    liveMessage = 'Usage gauge is now a floating window.'
+    save({ position: 'float', floatX: Math.round(pos.left), floatY: Math.round(pos.top) })
+    ghost.classList.add('um-dock-fading')
+    setTimeout(cleanup, quick ? 0 : 180)
+  }
+
   const render = () => {
+    if (dock) return
     try {
       const composer = findComposer()
       const old = document.getElementById(ROOT_ID)
@@ -987,6 +1172,11 @@
       placement = effectivePlacement(composer)
       const next = build()
       next.className += ` ${positionClass()}`
+      if (justDocked) {
+        // Just dropped: settle into place.
+        next.classList.add('um-dock-in')
+        justDocked = false
+      }
       if (old && old.parentElement) old.replaceWith(next)
       if (!isPlaced(next, composer)) {
         if (placement === 'above') composer.parentElement.insertBefore(next, composer)
@@ -1042,6 +1232,7 @@
       pending = true
       requestAnimationFrame(() => {
         pending = false
+        if (dock) return
         onNavigate()
         const composer = findComposer()
         const root = document.getElementById(ROOT_ID)

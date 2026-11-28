@@ -50,6 +50,8 @@
     floatY: null,
     /** Left and Right: the bar against the chat area's `edge`, or `near` the conversation. */
     sideSnap: 'edge',
+    /** Dragging the gauge snaps it to a position when dropped near one; off, it always floats. */
+    dragSnap: true,
   }
 
   /** The positions offered, with their labels. */
@@ -115,7 +117,7 @@
     if (s.sideSnap !== 'near') s.sideSnap = 'edge'
     if (!CHECK_RATES.includes(Number(s.checkMinutes))) s.checkMinutes = DEFAULT_SETTINGS.checkMinutes
     s.checkMinutes = Number(s.checkMinutes)
-    for (const k of ['isMinimized', 'showBadge', 'alertsOn', 'advanced']) s[k] = Boolean(s[k])
+    for (const k of ['isMinimized', 'showBadge', 'alertsOn', 'advanced', 'dragSnap']) s[k] = Boolean(s[k])
     return s
   }
 

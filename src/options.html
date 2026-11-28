@@ -44,7 +44,12 @@
           <label><input type="radio" name="sideSnap" value="edge" /> Against the edge of the chat area</label>
           <label><input type="radio" name="sideSnap" value="near" /> Next to the conversation</label>
         </fieldset>
-        <p class="muted">You can also drag the bar sideways on the page; it snaps to the nearer spot, and the tiles move to the open side.</p>
+        <label class="check"><input type="checkbox" id="dragSnap" /> Snap to positions when dragging</label>
+        <p class="muted">
+          Drag the bar (or a floating window's title strip) to move the gauge: drop it on a highlighted spot to dock it
+          there, or anywhere else to leave it floating. Hold Alt while dragging to keep it floating for that drag; turn
+          this off to always float. Esc cancels a drag.
+        </p>
       </section>
 
       <section aria-labelledby="h-colors">

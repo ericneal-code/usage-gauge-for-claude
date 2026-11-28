@@ -38,6 +38,7 @@
     $('showBadge').checked = settings.showBadge
     $('alertsOn').checked = settings.alertsOn
     $('advanced').checked = settings.advanced
+    $('dragSnap').checked = settings.dragSnap
     $('alertAt').value = settings.alertAt
     $('alertAt').disabled = !settings.alertsOn
     $('alertOut').textContent = settings.alertAt
@@ -57,7 +58,7 @@
     const t = ev.target
     if (!(t instanceof HTMLInputElement)) return
     if (t.type === 'radio') save({ [t.name]: t.name === 'checkMinutes' ? Number(t.value) : t.value })
-    else if (t.id === 'showBadge' || t.id === 'alertsOn' || t.id === 'advanced') save({ [t.id]: t.checked })
+    else if (t.id === 'showBadge' || t.id === 'alertsOn' || t.id === 'advanced' || t.id === 'dragSnap') save({ [t.id]: t.checked })
     else if (/^c[0-2]$/.test(t.id)) {
       const customColors = [...settings.customColors]
       customColors[Number(t.id[1])] = t.value
