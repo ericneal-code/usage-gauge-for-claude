@@ -1047,14 +1047,10 @@
     const layer = el('div', { class: 'um-dock-layer', 'aria-hidden': 'true' })
     const zones = settings.dragSnap ? dockZones(composer) : []
     for (const z of zones) {
-      z.node = el(
-        'div',
-        {
-          class: `um-dock-zone ${z.width < z.height ? 'um-dock-zone-v' : 'um-dock-zone-h'}`,
-          style: { left: `${z.left}px`, top: `${z.top}px`, width: `${z.width}px`, height: `${z.height}px` },
-        },
-        el('span', { class: 'um-dock-zone-label' }, zoneName(z)),
-      )
+      z.node = el('div', {
+        class: `um-dock-zone ${z.width < z.height ? 'um-dock-zone-v' : 'um-dock-zone-h'}`,
+        style: { left: `${z.left}px`, top: `${z.top}px`, width: `${z.width}px`, height: `${z.height}px` },
+      })
       layer.append(z.node)
     }
     document.body.append(layer, ghost)

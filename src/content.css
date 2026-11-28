@@ -688,40 +688,12 @@ html[data-mode='dark'] #um-usage-meter.um-side {
   border-radius: 999px;
 }
 
-.um-dock-zone-label {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  translate: -50% -50%;
-  padding: 2px 9px;
-  border-radius: 999px;
-  background: var(--um-surface);
-  box-shadow: 0 0 0 1px var(--um-ring);
-  color: var(--um-muted);
-  font-size: 11px;
-  font-weight: 600;
-  white-space: nowrap;
-  transition: background-color 0.18s ease, color 0.18s ease;
-}
-
-/* A side zone's label runs down the zone, so it never spills past it. */
-.um-dock-zone-v .um-dock-zone-label {
-  writing-mode: vertical-rl;
-  padding: 9px 2px;
-}
-
 .um-dock-zone.um-dock-active {
   border: 2px solid var(--um-accent);
   background: rgb(217 119 87 / 0.14);
   box-shadow: 0 0 0 5px rgb(217 119 87 / 0.16), 0 10px 30px rgb(217 119 87 / 0.25);
   scale: 1.02;
   animation: um-dock-pulse 1.2s ease-in-out infinite;
-}
-
-.um-dock-zone.um-dock-active .um-dock-zone-label {
-  background: var(--um-accent);
-  color: #fff;
-  box-shadow: none;
 }
 
 @keyframes um-dock-pulse {
