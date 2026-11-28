@@ -38,7 +38,7 @@ To rebuild the packages: `.\build.ps1`.
 | Field | Value |
 |---|---|
 | Name | Usage Gauge for Claude |
-| Version | 1.2.0 |
+| Version | 1.3.0 |
 | Category | Chrome: **Productivity** (sub-category: Tools). Firefox: **Productivity**, also **Other** if allowed a second |
 | Language | English |
 | Homepage | https://github.com/ericneal-code/usage-gauge-for-claude |
@@ -71,6 +71,7 @@ The manifests carry a shorter version with the disclaimer, which Chrome may show
 > • Just drag it: pick up the bar and every spot it can dock to lights up as you get close. Let go to snap it into place
 > • Above or below the message box, pinned to the top of the chat, as a full-height bar on the left or right, or as a floating window anywhere on the page
 > • Hold Alt to drop it as a floating window anywhere, even over a dock spot
+> • A quick guide the first time shows every spot it can go
 > • It remembers where you put it
 >
 > **Make it yours**

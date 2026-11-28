@@ -625,7 +625,8 @@ html[data-mode='dark'] #um-usage-meter.um-side {
    Claude's orange. */
 
 .um-dock-layer,
-.um-dock-ghost {
+.um-dock-ghost,
+.um-guide {
   --um-surface: hsl(var(--bg-000, 0 0% 100%));
   --um-text: hsl(var(--text-100, 0 0% 7%));
   --um-muted: hsl(var(--text-400, 0 0% 47%));
@@ -837,5 +838,225 @@ html.um-dock-grabbing * {
   }
   #um-usage-meter.um-dock-in {
     animation: none;
+  }
+}
+
+/* ---- placement guide (shown once) ----------------------------------------
+   A spotlight on the gauge, every spot the gauge can dock to outlined and named, and a
+   card explaining how to move it. Only the card takes clicks; a press
+   anywhere else closes the guide and reaches the page as usual. */
+
+.um-guide {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  pointer-events: none;
+}
+
+.um-guide .um-guide-zone {
+  border: 1.5px dashed rgb(217 119 87 / 0.9);
+  background: hsl(var(--bg-000, 0 0% 100%) / 0.72);
+  box-shadow: 0 4px 18px rgb(0 0 0 / 0.12);
+  opacity: 0;
+  scale: 0.94;
+  transition: none;
+}
+
+.um-guide-shown .um-guide-zone {
+  animation: um-guide-zone-in 0.42s cubic-bezier(0.2, 0.9, 0.3, 1.2) forwards;
+}
+
+@keyframes um-guide-zone-in {
+  from {
+    opacity: 0;
+    scale: 0.94;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+/* Where the gauge is now: a clear spotlight whose huge shadow is the scrim. */
+.um-guide .um-guide-zone.um-guide-current {
+  border: 2px solid var(--um-accent);
+  border-radius: 14px;
+  background: transparent;
+  box-shadow: 0 0 0 5px rgb(217 119 87 / 0.22), 0 0 0 200vmax rgb(20 20 19 / 0.34);
+}
+
+/* Its name sits across its top edge, clear of the gauge, always level. */
+.um-guide-current .um-guide-label,
+.um-guide-current.um-dock-zone-v .um-guide-label {
+  top: 0;
+  writing-mode: horizontal-tb;
+  padding: 3px 10px;
+}
+
+.um-guide-label {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--um-surface);
+  box-shadow: 0 0 0 1px var(--um-ring), 0 2px 6px rgb(0 0 0 / 0.1);
+  color: var(--um-text);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* A side spot's name runs down it, so it never spills past it. */
+.um-dock-zone-v .um-guide-label {
+  writing-mode: vertical-rl;
+  padding: 10px 3px;
+}
+
+.um-guide-current .um-guide-label {
+  background: var(--um-accent);
+  color: #fff;
+  box-shadow: none;
+}
+
+/* The card, centered over the chat. */
+.um-guide-card {
+  position: fixed;
+  top: 46%;
+  left: 50%;
+  box-sizing: border-box;
+  width: min(360px, calc(100vw - 32px));
+  padding: 20px 22px 18px;
+  border-radius: 16px;
+  background: var(--um-surface);
+  color: var(--um-text);
+  box-shadow: 0 0 0 1px var(--um-ring), 0 24px 60px rgb(0 0 0 / 0.28), 0 6px 16px rgb(0 0 0 / 0.12);
+  font-size: 13.5px;
+  line-height: 1.5;
+  pointer-events: auto;
+  opacity: 0;
+  translate: -50% calc(-50% + 10px);
+  scale: 0.97;
+  transition: opacity 0.3s ease 0.08s, translate 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.15) 0.08s,
+    scale 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.15) 0.08s;
+}
+
+.um-guide-shown .um-guide-card {
+  opacity: 1;
+  translate: -50% -50%;
+  scale: 1;
+}
+
+.um-guide-kicker {
+  color: var(--um-accent);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.um-guide-title {
+  margin: 2px 0 6px;
+  font-size: 19px;
+  font-weight: 650;
+  line-height: 1.25;
+  color: var(--um-text);
+}
+
+.um-guide-text {
+  margin: 0 0 10px;
+  color: var(--um-muted);
+}
+
+.um-guide-tips {
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+  color: var(--um-muted);
+  font-size: 12.5px;
+}
+
+.um-guide-tips li {
+  padding: 2px 0;
+}
+
+.um-guide-tips kbd {
+  display: inline-block;
+  min-width: 1.4em;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: hsl(var(--bg-300, 0 0% 94%));
+  box-shadow: inset 0 -1px 0 var(--um-ring), 0 0 0 1px var(--um-ring);
+  color: var(--um-text);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.um-guide-ok {
+  display: block;
+  width: 100%;
+  padding: 9px 14px;
+  border: none;
+  border-radius: 10px;
+  background: var(--um-accent);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: filter 0.15s ease, scale 0.15s ease;
+}
+
+.um-guide-ok:hover {
+  filter: brightness(1.06);
+}
+
+.um-guide-ok:active {
+  scale: 0.98;
+}
+
+.um-guide-ok:focus-visible {
+  outline: 2px solid var(--um-accent);
+  outline-offset: 2px;
+}
+
+/* The bar to grab glows while the guide is open. */
+#um-usage-meter.um-guide-target .um-bar-wrap {
+  border-radius: 999px;
+  animation: um-guide-grab 1.6s ease-in-out infinite;
+}
+
+@keyframes um-guide-grab {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(217 119 87 / 0);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgb(217 119 87 / 0.35);
+  }
+}
+
+/* Closing: everything fades together. */
+.um-guide.um-guide-out {
+  transition: opacity 0.22s ease;
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .um-guide-shown .um-guide-zone {
+    animation: none;
+    opacity: 1;
+    scale: 1;
+  }
+  .um-guide-card {
+    translate: -50% -50%;
+    scale: 1;
+    transition: opacity 0.2s ease;
+  }
+  #um-usage-meter.um-guide-target .um-bar-wrap {
+    animation: none;
+    box-shadow: 0 0 0 3px rgb(217 119 87 / 0.5);
   }
 }

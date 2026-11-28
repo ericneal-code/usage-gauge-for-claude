@@ -1157,6 +1157,160 @@
     setTimeout(cleanup, quick ? 0 : 180)
   }
 
+  // ---- placement guide ------------------------------------------------------
+  // Shown once, the first time the gauge appears: every spot it can dock to,
+  // outlined and named (the current one marked), with a card explaining how
+  // to move it. Any click or Esc closes it; a press on the bar closes it and
+  // starts a drag, so it can be tried straight away.
+
+  let guide = null
+  let guideTimer = null
+  const GUIDE_DELAY = 900
+
+  const scheduleGuide = () => {
+    if (settings.guideSeen || guide || guideTimer) return
+    guideTimer = setTimeout(() => {
+      guideTimer = null
+      showGuide()
+    }, GUIDE_DELAY)
+  }
+
+  const isCurrentZone = z =>
+    z.pos === placement && (!z.snap || z.snap === settings.sideSnap)
+
+  /**
+   * Draws (or redraws, after a resize) the guide: every other spot outlined
+   * and named, and a spotlight cut out of the scrim around the gauge where it
+   * is now. The spotlight goes first, so the other spots sit above its shade.
+   */
+  const layoutGuide = () => {
+    const composer = findComposer()
+    const root = document.getElementById(ROOT_ID)
+    if (!guide || !composer || !root) return
+    const box = (z, extra, label, delay) =>
+      el(
+        'div',
+        {
+          class: `um-dock-zone um-guide-zone ${z.width < z.height ? 'um-dock-zone-v' : 'um-dock-zone-h'} ${extra}`,
+          style: {
+            left: `${Math.round(z.left)}px`,
+            top: `${Math.round(z.top)}px`,
+            width: `${Math.round(z.width)}px`,
+            height: `${Math.round(z.height)}px`,
+            animationDelay: `${delay}ms`,
+          },
+        },
+        el('span', { class: 'um-guide-label' }, label),
+      )
+    const r = root.getBoundingClientRect()
+    const pad = 5
+    const here = { left: r.left - pad, top: r.top - pad, width: r.width + pad * 2, height: r.height + pad * 2 }
+    const current = dockZones(composer).find(isCurrentZone)
+    const name = current ? zoneName(current) : UM.POSITIONS[placement] || 'Here'
+    // Spots the gauge itself covers (an open side panel spans both of its side's
+    // spots) are left out, so nothing is drawn over it.
+    const overlaps = (a, b) =>
+      a.left < b.left + b.width && b.left < a.left + a.width && a.top < b.top + b.height && b.top < a.top + a.height
+    const others = dockZones(composer).filter(z => !isCurrentZone(z) && !overlaps(z, here))
+    guide.spots.replaceChildren(
+      box(here, 'um-guide-current', `${name} · now`, 60),
+      ...others.map((z, i) => box(z, '', zoneName(z), 160 + i * 70)),
+    )
+    const area = chatArea(document.documentElement.clientWidth)
+    guide.card.style.left = `${Math.round((area.left + area.right) / 2)}px`
+
+    // Keep the spotlight's name on screen.
+    const vw = document.documentElement.clientWidth
+    const vh = document.documentElement.clientHeight
+    const tag = guide.spots.querySelector('.um-guide-current .um-guide-label')
+    const t = tag.getBoundingClientRect()
+    const nudge = t.right > vw - EDGE ? vw - EDGE - t.right : t.left < EDGE ? EDGE - t.left : 0
+    tag.style.marginLeft = `${Math.round(nudge)}px`
+
+    // The card never hides the gauge: if they meet, it moves above or below it,
+    // whichever has more room.
+    guide.card.style.top = ''
+    const c = guide.card.getBoundingClientRect()
+    if (overlaps(here, { left: c.left, top: c.top, width: c.width, height: c.height })) {
+      const roomAbove = here.top
+      const roomBelow = vh - (here.top + here.height)
+      const half = c.height / 2
+      const y = roomAbove >= roomBelow ? here.top - 18 - half : here.top + here.height + 18 + half
+      guide.card.style.top = `${Math.round(UM.clamp(y, EDGE + half, vh - EDGE - half))}px`
+    }
+  }
+
+  const showGuide = () => {
+    if (settings.guideSeen || guide || dock) return
+    const root = document.getElementById(ROOT_ID)
+    if (!root || !findComposer()) return
+
+    const close = () => closeGuide()
+    const card = el(
+      'div',
+      { class: 'um-guide-card', role: 'dialog', 'aria-labelledby': 'um-guide-title', 'aria-describedby': 'um-guide-text' },
+      el('div', { class: 'um-guide-kicker' }, 'Usage Gauge'),
+      el('h2', { class: 'um-guide-title', id: 'um-guide-title' }, 'Put the gauge anywhere'),
+      el(
+        'p',
+        { class: 'um-guide-text', id: 'um-guide-text' },
+        'Drag the bar to any of the outlined spots to dock it there, or drop it anywhere else to keep it floating.',
+      ),
+      el(
+        'ul',
+        { class: 'um-guide-tips' },
+        el('li', {}, el('kbd', {}, 'Alt'), ' while dragging keeps it floating'),
+        el('li', {}, el('kbd', {}, '+'), ' and ', el('kbd', {}, '−'), ' change its size'),
+        el('li', {}, 'Every option is in the add-on’s settings'),
+      ),
+      el('button', { type: 'button', class: 'um-guide-ok', onclick: close }, 'Got it'),
+    )
+    const spots = el('div', { class: 'um-guide-spots', 'aria-hidden': 'true' })
+    const layer = el('div', { class: 'um-guide' }, spots, card)
+
+    // Any press outside the card closes the guide; on the bar it also goes
+    // on to start a drag (the guide never blocks the page).
+    const onDown = e => {
+      if (!card.contains(e.target)) closeGuide()
+    }
+    const onKey = e => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        closeGuide()
+      }
+    }
+    const onResize = () => layoutGuide()
+    window.addEventListener('pointerdown', onDown, true)
+    window.addEventListener('keydown', onKey, true)
+    window.addEventListener('resize', onResize)
+
+    guide = { layer, spots, card, root, off: () => {
+      window.removeEventListener('pointerdown', onDown, true)
+      window.removeEventListener('keydown', onKey, true)
+      window.removeEventListener('resize', onResize)
+    } }
+    document.body.append(layer)
+    layoutGuide()
+    root.classList.add('um-guide-target')
+    requestAnimationFrame(() => layer.classList.add('um-guide-shown'))
+  }
+
+  const closeGuide = () => {
+    if (!guide) return
+    const { layer, root, off } = guide
+    guide = null
+    off()
+    // Saved without redrawing the gauge, so a press on the bar that closed
+    // the guide still carries on into a drag.
+    settings = UM.normalizeSettings({ ...settings, guideSeen: true })
+    UM.saveSettings(settings)
+    document.getElementById(ROOT_ID)?.classList.remove('um-guide-target')
+    root.classList.remove('um-guide-target')
+    layer.classList.remove('um-guide-shown')
+    layer.classList.add('um-guide-out')
+    setTimeout(() => layer.remove(), reducedMotion() ? 0 : 240)
+  }
+
   const render = () => {
     if (dock) return
     try {
@@ -1175,6 +1329,7 @@
         next.classList.add('um-dock-in')
         justDocked = false
       }
+      if (guide) next.classList.add('um-guide-target')
       if (old && old.parentElement) old.replaceWith(next)
       if (!isPlaced(next, composer)) {
         if (placement === 'above') composer.parentElement.insertBefore(next, composer)
@@ -1182,6 +1337,7 @@
         else document.body.append(next)
       }
       placeFloating(composer)
+      if (!settings.guideSeen) scheduleGuide()
       if (hadFocus && !next.contains(document.activeElement)) focusLater('button')
       liveMessage = ''
     } catch {
@@ -1264,7 +1420,11 @@
 
     api.storage.onChanged.addListener((changes, area) => {
       if (area === 'local' && changes.settings) {
-        settings = UM.normalizeSettings(changes.settings.newValue)
+        const next = UM.normalizeSettings(changes.settings.newValue)
+        // Skip changes this tab already has (its own saves), so a save in the
+        // middle of a gesture doesn't redraw the gauge under the pointer.
+        if (JSON.stringify(next) === JSON.stringify(settings)) return
+        settings = next
         render()
       }
     })

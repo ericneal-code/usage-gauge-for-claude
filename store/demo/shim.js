@@ -5,6 +5,8 @@
   const settings = {
     ...(q.has('advanced') ? { advanced: q.get('advanced') === '1' } : {}),
     isMinimized: q.get('min') === '1',
+    // The one-time placement guide shows only when asked for (guide=1).
+    guideSeen: q.get('guide') !== '1',
     palette: q.get('palette') || 'traffic',
     source: 'five_hour',
     ...(q.get('pos') ? { position: q.get('pos') } : {}),

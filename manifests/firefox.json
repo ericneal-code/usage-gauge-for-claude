@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Usage Gauge for Claude",
   "short_name": "Usage Gauge",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "A sleek, customizable gauge for your claude.ai usage limits that you can drag anywhere. Not affiliated with Anthropic.",
   "permissions": ["storage", "alarms", "notifications"],
   "host_permissions": ["https://claude.ai/*"],
