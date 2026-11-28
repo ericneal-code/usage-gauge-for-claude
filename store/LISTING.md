@@ -1,10 +1,35 @@
 # Store listing kit: Usage Gauge for Claude
 
 Everything to paste into the Chrome Web Store and Firefox Add-ons (AMO) forms.
-Screenshots and the promo tile are in this folder (`screenshot-*.png`, `promo-440x280.png`).
 
-Before submitting, replace `SUPPORT_EMAIL` below with a dedicated address (not your personal email),
-and publish the GitHub repository so the privacy-policy and homepage links work.
+## Upload checklist
+
+Everything is ready to upload as is: the packages are built from the current code, and the images have no
+transparency (Chrome rejects images with an alpha channel; Firefox accepts either).
+
+**Before either store**
+- [ ] Replace `SUPPORT_EMAIL` below with a dedicated support address (not your personal email), or use only the
+  GitHub issues link.
+
+**Chrome Web Store** (developer dashboard; one-time US$5 registration)
+- [ ] Package: `dist/usage-gauge-chrome.zip`
+- [ ] Store icon: `icons/icon128.png`
+- [ ] Screenshots, in this order: `store/screenshot-1-gauge.png`, `store/screenshot-2-details.png`,
+  `store/screenshot-3-popup-settings.png`, `store/screenshot-4-drag-to-dock.png`,
+  `store/screenshot-5-positions-overview.png`
+- [ ] Small promo tile: `store/promo-440x280.png`
+- [ ] Description, category and the Privacy practices answers: the sections below
+
+**Firefox Add-ons** (addons.mozilla.org; free)
+- [ ] Package: `dist/usage-gauge-firefox.zip`
+- [ ] The same five screenshots
+- [ ] Description, notes to the reviewer and data collection: the sections below
+
+Only the five screenshots above and the promo tile are store images; anything else on disk in `store/` is not
+for the stores.
+
+To redo an image after a change: `.\store\render-assets.ps1 -Only drag` (any part of its name; omit `-Only` for all).
+To rebuild the packages: `.\build.ps1`.
 
 ---
 
@@ -102,7 +127,7 @@ Then certify all three statements:
 | Asset | File |
 |---|---|
 | Store icon 128×128 | `../icons/icon128.png` |
-| Screenshots 1280×800 (1–5) | `screenshot-1-gauge.png`, `screenshot-2-details.png`, `screenshot-3-popup-settings.png`, `screenshot-4-drag-to-dock.png`, `screenshot-5-positions-overview.png` (store-ready copies without transparency: `chrome-screenshots/demo-*.png`) |
+| Screenshots 1280×800 (1–5) | `screenshot-1-gauge.png`, `screenshot-2-details.png`, `screenshot-3-popup-settings.png`, `screenshot-4-drag-to-dock.png`, `screenshot-5-positions-overview.png` |
 | Small promo tile 440×280 | `promo-440x280.png` |
 
 Fee: a one-time US$5 developer registration, paid on the developer dashboard.
@@ -119,4 +144,4 @@ Fee: a one-time US$5 developer registration, paid on the developer dashboard.
 > The add-on reads the signed-in user's own usage figures from claude.ai (`/api/organizations/{org}/usage`) and the open conversation (`/api/organizations/{org}/chat_conversations/{id}`) to show them in a gauge on claude.ai. Requests go only to claude.ai, at the user's chosen interval (default once a minute, paused while the tab is hidden). The conversation's text is used only to count its length; nothing is stored or transmitted. No remote code, no analytics. Settings are kept in `storage.local`. The background script refreshes the toolbar badge at most every 5 minutes and shows optional notifications. To test: sign in to claude.ai, open any chat, and the gauge appears above the message box.
 
 - **Data collection:** none (matches `data_collection_permissions: none` in the manifest).
-- **Screenshots:** the same five PNGs.
+- **Screenshots:** the same five PNGs as Chrome.

@@ -70,7 +70,7 @@
   </head>
   <body>
     <div class="caption">
-      <h1>Put the bar wherever suits you</h1>
+      <h1>Put the bar wherever you like</h1>
       <p>Every position the minimized gauge can take. You pick one; it shows one bar at a time.</p>
     </div>
     <div class="window" id="window"></div>
@@ -122,10 +122,6 @@
           const r = g.getBoundingClientRect()
           placed.push({ view, rect: { left: r.left + dx, top: r.top + dy, right: r.right + dx, bottom: r.bottom + dy, width: r.width, height: r.height } })
         }
-        // Horizontal bars are labeled in the clear space left of the "next to
-        // the chat" side bar, so no label sits on another bar.
-        const nearLeft = placed.find(p => p.view.pos === 'left' && p.view.snap === 'near')
-        const labelLimit = nearLeft ? nearLeft.rect.left : Infinity
         for (const { view, rect } of placed) {
           const label = document.createElement('div')
           label.className = 'label'
@@ -142,15 +138,17 @@
           let y
           if (rect.height > rect.width * 2) {
             // A side bar: label beside its top, on the side with room.
-            y = rect.top + 34
+            y = rect.top + 72
             x = rect.left < 640 ? rect.right + 8 : rect.left - lw - 8
           } else if (view.pos === 'float') {
             x = rect.left
             y = rect.top - lh - 6
           } else {
-            // A horizontal bar: label to its left, level with it, clear of the side bar.
-            x = Math.min(rect.left, labelLimit) - lw - 10
-            y = rect.top + rect.height / 2 - lh / 2
+            // A horizontal bar: the label sits on its own left corner, straddling
+            // the edge facing open space (Above: its top; Top and Below: their
+            // bottom), so it reads as that bar's name.
+            x = rect.left + 14
+            y = view.pos === 'above' ? rect.top - lh / 2 : rect.bottom - lh / 2
           }
           label.style.left = `${Math.round(x)}px`
           label.style.top = `${Math.round(y)}px`

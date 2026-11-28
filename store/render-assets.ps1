@@ -1,6 +1,8 @@
 # Renders the store screenshots and promo tile from the real add-on code,
 # using store\demo\ (sample figures, no claude.ai account involved).
 # Needs Microsoft Edge. Run from anywhere:  .\store\render-assets.ps1
+# Render only some images with -Only and part of their names:  -Only positions   or   -Only 3,promo
+param([string[]]$Only)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $store = $PSScriptRoot
@@ -20,6 +22,7 @@ $server = Start-Job -ArgumentList $root, $port -ScriptBlock {
   while ($listener.IsListening) {
     $ctx = $listener.GetContext()
     $path = $ctx.Request.Url.AbsolutePath
+    if ($path -eq '/quit') { $ctx.Response.Close(); $listener.Stop(); break }
     $file = $null
     if ($path -like '/ext/*') { $file = Join-Path $root ('src\' + $path.Substring(5)) }
     elseif ($path -like '/ext/icons/*') { $file = Join-Path $root ('icons\' + $path.Substring(11)) }
@@ -49,6 +52,8 @@ $shots = @(
   @{ out = 'screenshot-5-positions-overview.png'; size = '1280,800'; url = '/demo/positions-overview.html' },
   @{ out = 'promo-440x280.png'; size = '440,280'; url = '/demo/promo.html' }
 )
+if ($Only) { $shots = @($shots | Where-Object { $o = $_.out; $Only | Where-Object { $o -like "*$_*" } }) }
+if (-not $shots) { throw "No image matches -Only $($Only -join ', ')." }
 $profile = Join-Path $env:TEMP "usage-gauge-render-$PID"
 try {
   foreach ($s in $shots) {
@@ -60,6 +65,8 @@ try {
     "{0}: {1}" -f $s.out, (Test-Path $target)
   }
 } finally {
+  # Ask the server to stop first; stopping the job while it waits for a request hangs.
+  try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 5 "http://localhost:$port/quit" | Out-Null } catch {}
   Stop-Job $server; Remove-Job $server -Force
   Remove-Item -Recurse -Force $profile -ErrorAction SilentlyContinue
 }
