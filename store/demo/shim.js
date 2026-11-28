@@ -102,7 +102,8 @@
       h.textContent = 'Planning the rollout'
       const sideW = Number(q.get('side') || 0)
       h.style.cssText = 'position:fixed;top:0;left:' + sideW + 'px;right:0;height:46px;display:flex;align-items:center;justify-content:center;font-weight:600;background:#f5f4ef;border-bottom:1px solid rgba(0,0,0,.08);z-index:30'
-      document.body.append(h)
+      // nohead=1: no chat title bar, like claude.ai's new-chat page.
+      if (q.get('nohead') !== '1') document.body.append(h)
       if (sideW) {
         // A stand-in for claude.ai's sidebar: the chat area starts beside it.
         const s = document.createElement('div')

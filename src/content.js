@@ -855,14 +855,38 @@
   }
 
   /**
-   * The chat area's left and right edges: claude.ai's chat title bar spans
-   * it exactly, beside the sidebar. The whole window when it can't be found.
+   * The chat area's left and right edges, beside claude.ai's sidebar (and an
+   * open side panel such as an artifact, if any). claude.ai's chat title bar
+   * spans it exactly when there is one; pages without it (a new chat, for
+   * one) are measured by what stands at the window's edges: a tall panel
+   * hugging the left or right edge marks where the chat area ends. This
+   * reads only the page's layout, so it keeps working if claude.ai renames
+   * things.
    */
   const chatArea = vw => {
+    const vh = document.documentElement.clientHeight
+    let left = 0
+    let right = vw
     const header = document.querySelector('[data-testid="chat-header"]')
-    if (!header) return { left: 0, right: vw }
-    const r = header.getBoundingClientRect()
-    return r.width > 0 ? { left: Math.max(0, r.left), right: Math.min(vw, r.right) } : { left: 0, right: vw }
+    const h = header && header.getBoundingClientRect()
+    if (h && h.width > 0) {
+      left = Math.max(0, h.left)
+      right = Math.min(vw, h.right)
+    }
+    const isPanel = (r, maxWidth) => r.height >= vh * 0.6 && r.width >= 40 && r.width <= maxWidth
+    for (const y of [vh * 0.5, vh * 0.8]) {
+      for (const e of document.elementsFromPoint(6, y)) {
+        if (e.closest('#' + ROOT_ID)) continue
+        const r = e.getBoundingClientRect()
+        if (r.left <= 2 && isPanel(r, Math.min(480, vw * 0.45))) left = Math.max(left, r.right)
+      }
+      for (const e of document.elementsFromPoint(vw - 6, y)) {
+        if (e.closest('#' + ROOT_ID)) continue
+        const r = e.getBoundingClientRect()
+        if (r.right >= vw - 2 && isPanel(r, vw * 0.6)) right = Math.min(right, r.left)
+      }
+    }
+    return right - left >= 200 ? { left, right } : { left: 0, right: vw }
   }
 
   /**
