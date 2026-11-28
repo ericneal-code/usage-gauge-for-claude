@@ -113,6 +113,49 @@
     })
   }
   if (q.get('exp') === '1') addEventListener('load', () => setTimeout(() => document.querySelector('#um-usage-meter [data-role="grow"]')?.click(), 300))
+  // For the drag screenshot: pick the gauge up by its bar and hold it over
+  // the dock spot named in `drag` (its label, as the card's hint shows it),
+  // using the add-on's own drag code. A drawn hand stands in for the pointer.
+  if (q.get('drag')) {
+    addEventListener('load', () =>
+      setTimeout(async () => {
+        const wrap = document.querySelector('#um-usage-meter .um-bar-wrap')
+        if (!wrap) return
+        const r = wrap.getBoundingClientRect()
+        const fire = (type, x, y) =>
+          wrap.dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: x, clientY: y, pointerId: 1, button: 0, buttons: 1, isPrimary: true }))
+        const wait = ms => new Promise(res => setTimeout(res, ms))
+        const x0 = r.left + Math.min(120, r.width / 2)
+        const y0 = r.top + r.height / 2
+        fire('pointerdown', x0, y0)
+        for (let i = 1; i <= 6; i++) {
+          fire('pointermove', x0 - i * 12, y0 - i * 12)
+          await wait(16)
+        }
+        // The hint names each spot as "Label · note"; find the zone the same way.
+        const want = q.get('drag')
+        const at = Number(q.get('dragy') || 0.45)
+        let x = Number(q.get('dragx') || 0)
+        let y = 0
+        for (const z of document.querySelectorAll('.um-dock-zone')) {
+          const b = z.getBoundingClientRect()
+          fire('pointermove', b.left + b.width / 2, b.top + b.height * at)
+          await wait(16)
+          if (document.querySelector('.um-dock-hint')?.textContent.endsWith(want)) {
+            x = x || b.left + b.width / 2
+            y = b.top + b.height * at
+            break
+          }
+        }
+        fire('pointermove', x, y)
+        const hand = document.createElement('div')
+        hand.innerHTML =
+          '<svg width="22" height="28" viewBox="0 0 22 28"><path d="M2 2 L2 22 L7.5 16.8 L11 25 L14.6 23.4 L11.2 15.4 L18.5 15.4 Z" fill="#1f1e1d" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>'
+        hand.style.cssText = 'position:fixed;z-index:2147483647;line-height:0;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35));left:' + (x - 2) + 'px;top:' + (y - 2) + 'px'
+        document.body.append(hand)
+      }, 800),
+    )
+  }
   // Show the bar's tooltip, which normally needs a pointer hovering.
   if (q.get('tip') === '1') {
     const s = document.createElement('style')

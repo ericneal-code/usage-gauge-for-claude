@@ -23,43 +23,48 @@ and publish the GitHub repository so the privacy-policy and homepage links work.
 
 ### Short description (Chrome summary: 132 characters max; Firefox summary: 250 max)
 
-> See your claude.ai 5-hour and weekly usage limits, reset times and chat capacity at a glance, right above the message box.
+> A sleek, customizable gauge for your claude.ai usage limits. Drag it anywhere, pick your colors, and see when each limit resets.
 
-(119 characters.)
+(128 characters.)
+
+The manifests carry a shorter version with the disclaimer, which Chrome may show as the summary (118 characters):
+
+> A sleek, customizable gauge for your claude.ai usage limits that you can drag anywhere. Not affiliated with Anthropic.
 
 ### Full description
 
-> **Know where you stand before you hit a limit.**
+> **Your Claude limits, beautifully at a glance.**
 >
-> Usage Gauge adds a small, tidy gauge above the claude.ai message box that shows:
+> Usage Gauge adds a slim, polished gauge to claude.ai that looks like it was always part of the page. It shows your **5-hour limit**, your **weekly limit**, when each resets, and how full the current chat is, so you never hit a limit by surprise.
 >
-> • **5-hour limit** and **weekly limit**: how much you've used, and when each resets
-> • **Chat capacity**: roughly how much of the conversation's context window is used
-> • **Messages** in the current chat (optional)
-> • A colored bar that fills as you go: green, then orange, then red
+> **Designed to belong**
+> • Built to match claude.ai: the same type, spacing and colors, in light and dark mode
+> • Shrinks to a single thin bar when you just want a glance, or expands to full details when you want more
+> • Smooth, understated motion that respects your system's reduced-motion setting
 >
-> It matches claude.ai's look and follows its light and dark themes.
+> **Put it exactly where you want it**
+> • Just drag it: pick up the bar and every spot it can dock to lights up as you get close. Let go to snap it into place
+> • Above or below the message box, pinned to the top of the chat, as a full-height bar on the left or right, or as a floating window anywhere on the page
+> • Hold Alt to drop it as a floating window anywhere, even over a dock spot
+> • It remembers where you put it
 >
 > **Make it yours**
-> • Choose what the bar tracks and how thick it is
-> • Pick a palette (Traffic light, Claude, Color-blind safe, Monochrome) or your own colors
-> • Reorder or hide tiles with Arrange mode
-> • Three sizes: + makes it bigger, − makes it smaller, down to a thin bar
-> • Place it above or below the message box, at the top of the chat, as a side panel on the left or right, or as a floating window you can drag anywhere
-> • Drag the bar to move it: spots it can dock to light up as you get close, and dropping it anywhere else leaves it floating
+> • Choose what the bar tracks: the 5-hour limit, the weekly limit or chat capacity
+> • Thin, medium or thick bar
+> • Four palettes (Traffic light, Claude, Color-blind safe, Monochrome) or your own three colors, and choose where the color starts to shift
 > • Show what's used, or what's left: a fuel-gauge bar that starts full and drains
-> • Set how often it checks: every 1 to 15 minutes
+> • Reorder or hide any tile
+> • Check every 1 to 15 minutes
 >
 > **More at a glance**
 > • Your current percentage on the toolbar icon
 > • A pop-up with both limits, reset times and this week's usage by area (Chats, Claude Code and so on)
 > • Optional alerts when a limit passes a level you choose
->
-> **Session, Speed and Cost** tiles (on by default; switch them off with Advanced mode): estimated tokens processed, output speed, and what the chat would cost at Anthropic's API prices. These are estimates from the conversation's text. claude.ai doesn't publish token counts, and your plan isn't billed per token.
+> • Session, Speed and Cost estimates for the open chat (on by default; turn them off in settings). These are estimates from the conversation's text: claude.ai doesn't publish token counts, and your plan isn't billed per token
 >
 > **Private by design.** Usage Gauge talks only to claude.ai, with your existing sign-in. It has no server, no analytics and no tracking, and it sends your data nowhere. Settings stay in your browser.
 >
-> Keyboard and screen-reader friendly. Open source (MIT).
+> Keyboard and screen-reader friendly. Free and open source (MIT).
 >
 > Usage Gauge is an independent project. It is not made by, endorsed by or affiliated with Anthropic. "Claude" is a trademark of Anthropic.
 
@@ -97,7 +102,7 @@ Then certify all three statements:
 | Asset | File |
 |---|---|
 | Store icon 128×128 | `../icons/icon128.png` |
-| Screenshots 1280×800 (1–5) | `screenshot-1-gauge.png`, `screenshot-2-details.png`, `screenshot-3-popup-settings.png`, `screenshot-5-positions-overview.png` (store-ready copies without transparency: `chrome-screenshots/demo-*.png`) |
+| Screenshots 1280×800 (1–5) | `screenshot-1-gauge.png`, `screenshot-2-details.png`, `screenshot-3-popup-settings.png`, `screenshot-4-drag-to-dock.png`, `screenshot-5-positions-overview.png` (store-ready copies without transparency: `chrome-screenshots/demo-*.png`) |
 | Small promo tile 440×280 | `promo-440x280.png` |
 
 Fee: a one-time US$5 developer registration, paid on the developer dashboard.
@@ -114,4 +119,4 @@ Fee: a one-time US$5 developer registration, paid on the developer dashboard.
 > The add-on reads the signed-in user's own usage figures from claude.ai (`/api/organizations/{org}/usage`) and the open conversation (`/api/organizations/{org}/chat_conversations/{id}`) to show them in a gauge on claude.ai. Requests go only to claude.ai, at the user's chosen interval (default once a minute, paused while the tab is hidden). The conversation's text is used only to count its length; nothing is stored or transmitted. No remote code, no analytics. Settings are kept in `storage.local`. The background script refreshes the toolbar badge at most every 5 minutes and shows optional notifications. To test: sign in to claude.ai, open any chat, and the gauge appears above the message box.
 
 - **Data collection:** none (matches `data_collection_permissions: none` in the manifest).
-- **Screenshots:** the same four PNGs.
+- **Screenshots:** the same five PNGs.

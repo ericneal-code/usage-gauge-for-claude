@@ -3,7 +3,7 @@
   "name": "Usage Gauge for Claude",
   "short_name": "Usage Gauge",
   "version": "1.2.0",
-  "description": "Your claude.ai 5-hour and weekly usage limits, reset times and chat capacity, above the message box. Not affiliated with Anthropic.",
+  "description": "A sleek, customizable gauge for your claude.ai usage limits that you can drag anywhere. Not affiliated with Anthropic.",
   "permissions": ["storage", "alarms", "notifications"],
   "host_permissions": ["https://claude.ai/*"],
   "background": { "service_worker": "background.js" },
