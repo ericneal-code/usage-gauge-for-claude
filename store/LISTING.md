@@ -43,7 +43,7 @@ To rebuild the packages: `.\build.ps1`.
 | Language | English |
 | Homepage | https://github.com/ericneal-code/usage-gauge-for-claude |
 | Support | https://github.com/ericneal-code/usage-gauge-for-claude/issues, and `SUPPORT_EMAIL` |
-| Privacy policy URL | https://github.com/ericneal-code/usage-gauge-for-claude/blob/main/PRIVACY.md (or the GitHub Pages copy, once set up) |
+| Privacy policy URL | https://ericneal-code.github.io/usage-gauge-for-claude/PRIVACY.html (GitHub Pages; the github.com link to PRIVACY.md fails store checks) |
 | License (Firefox) | MIT |
 
 ### Short description (Chrome summary: 132 characters max; Firefox summary: 250 max)
