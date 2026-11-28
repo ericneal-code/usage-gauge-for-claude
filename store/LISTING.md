@@ -58,6 +58,8 @@ The manifests carry a shorter version with the disclaimer, which Chrome may show
 
 ### Full description
 
+For Chrome (plain text only), paste `store/description-plain.txt` instead: the same text without the `>` and `**` marks.
+
 > **Your Claude limits, beautifully at a glance.**
 >
 > Usage Gauge adds a slim, polished gauge to claude.ai that looks like it was always part of the page. It shows your **5-hour limit**, your **weekly limit**, when each resets, and how full the current chat is, so you never hit a limit by surprise.
