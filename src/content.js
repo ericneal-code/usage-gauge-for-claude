@@ -547,12 +547,224 @@
     )
   }
 
+  // ---- the circle -------------------------------------------------------------
+  // The smallest size: a ring by the model picker showing what the bar
+  // tracks. Hovering it (or focusing it from the keyboard) opens a small
+  // window with both limits and ways to get more usage; clicking it brings
+  // the bar back. Going between bar and circle, the bar flies to the circle
+  // (and back), so it's clear where it went.
+
+  const svg = (tag, attrs, ...children) => {
+    const node = document.createElementNS('http://www.w3.org/2000/svg', tag)
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v))
+    node.append(...children)
+    return node
+  }
+
+  const ring = (shown, color) => {
+    const r = 8.5
+    const c = 2 * Math.PI * r
+    return svg(
+      'svg',
+      { viewBox: '0 0 24 24', class: 'um-ring', 'aria-hidden': 'true' },
+      svg('circle', { cx: 12, cy: 12, r, class: 'um-ring-track' }),
+      shown > 0
+        ? svg('circle', {
+            cx: 12,
+            cy: 12,
+            r,
+            class: 'um-ring-fill',
+            stroke: color,
+            'stroke-dasharray': `${(c * shown) / 100} ${c}`,
+            transform: 'rotate(-90 12 12)',
+          })
+        : '',
+    )
+  }
+
+  /** One limit in the pop-up: name, percentage, a bar, and when it resets. */
+  const popLimit = key => {
+    const w = usage && usage[key]
+    const name = UM.SOURCES[key]
+    if (!w) {
+      return el(
+        'div',
+        { class: 'um-pop-limit' },
+        el('div', { class: 'um-pop-head' }, el('span', { class: 'um-pop-name' }, name), el('span', { class: 'um-pop-pct' }, '—')),
+      )
+    }
+    const used = UM.clamp(w.pct, 0, 100)
+    const shown = settings.barFill === 'remaining' ? 100 - used : used
+    return el(
+      'div',
+      { class: 'um-pop-limit' },
+      el('div', { class: 'um-pop-head' }, el('span', { class: 'um-pop-name' }, name), el('span', { class: 'um-pop-pct' }, amount(w.pct))),
+      el('div', { class: 'um-pop-bar' }, el('div', { class: 'um-pop-fill', style: { width: `${shown}%`, background: UM.blendColor(used, settings) } })),
+      el('div', { class: 'um-pop-reset' }, UM.resetIn(w.resetsAt) || ' '),
+    )
+  }
+
+  const buildDot = live => {
+    const { pct, label } = barReading()
+    const used = UM.clamp(pct, 0, 100)
+    const shown = settings.barFill === 'remaining' ? 100 - used : used
+    const pop = el(
+      'div',
+      { class: 'um-dot-pop', role: 'group', 'aria-label': 'Usage' },
+      el('div', { class: 'um-pop-title' }, 'Usage'),
+      popLimit('five_hour'),
+      popLimit('seven_day'),
+      el(
+        'div',
+        { class: 'um-pop-actions' },
+        el('a', { class: 'um-pop-btn um-pop-primary', href: 'https://claude.ai/settings/usage' }, 'Get more usage'),
+        el('a', { class: 'um-pop-btn', href: 'https://claude.ai/upgrade' }, 'Upgrade plan'),
+      ),
+      el('div', { class: 'um-pop-hint' }, 'Click the circle to bring back the bar'),
+    )
+    const dot = el(
+      'button',
+      {
+        type: 'button',
+        class: 'um-dot',
+        'aria-label': `${label}: ${amount(pct)}. Click to show the usage bar.`,
+        onclick: fromDot,
+      },
+      ring(shown, UM.blendColor(used, settings)),
+    )
+    return el(
+      'section',
+      { id: ROOT_ID, class: 'um-root um-dotmode', 'aria-label': 'Usage gauge (circle)' },
+      dot,
+      pop,
+      live,
+    )
+  }
+
+  /**
+   * Flies a copy of the bar from one rectangle to another, reshaping on the
+   * way (a pill becomes a circle, or back). It lifts a little mid-flight, so
+   * the move reads as one arc. Resolves when it lands; skipped with reduced
+   * motion.
+   */
+  const fly = (from, to, shown, color) =>
+    new Promise(resolve => {
+      if (reducedMotion() || !from || !to || typeof document.body.animate !== 'function') return resolve()
+      const flyer = el(
+        'div',
+        { class: 'um-flyer', 'aria-hidden': 'true' },
+        el('div', { class: 'um-flyer-fill', style: { width: `${shown}%`, background: color } }),
+      )
+      document.body.append(flyer)
+      const frame = (r, extra = {}) => ({
+        left: `${r.left}px`,
+        top: `${r.top}px`,
+        width: `${r.width}px`,
+        height: `${r.height}px`,
+        borderRadius: `${Math.min(r.width, r.height) / 2}px`,
+        ...extra,
+      })
+      // Midway: already short and round-ended, a third of the way there and
+      // lifted, so it swoops rather than slides.
+      const mid = {
+        width: Math.max(to.width, from.width) * 0.32 + Math.min(to.width, from.width) * 0.3,
+        height: Math.max(from.height, to.height) * 0.75,
+      }
+      const cx = from.left + from.width / 2 + (to.left + to.width / 2 - (from.left + from.width / 2)) * 0.38
+      const cy = Math.min(from.top + from.height / 2, to.top + to.height / 2) - 22
+      const anim = flyer.animate(
+        [
+          frame(from, { opacity: 1 }),
+          { ...frame({ left: cx - mid.width / 2, top: cy - mid.height / 2, ...mid }), opacity: 1, offset: 0.45 },
+          { ...frame(to), opacity: 1, offset: 0.88 },
+          frame(to, { opacity: 0 }),
+        ],
+        { duration: 620, easing: 'cubic-bezier(0.5, 0, 0.25, 1)', fill: 'forwards' },
+      )
+      let done = false
+      const finish = () => {
+        if (done) return
+        done = true
+        flyer.remove()
+        resolve()
+      }
+      anim.onfinish = finish
+      anim.oncancel = finish
+      setTimeout(finish, 900)
+    })
+
+  /** Pops an element in where the flight landed. */
+  const popIn = (node, from = 0.55) => {
+    if (!node || reducedMotion() || typeof node.animate !== 'function') return
+    node.animate(
+      [
+        { opacity: 0, transform: `scale(${from})` },
+        { opacity: 1, transform: 'scale(1.12)', offset: 0.6 },
+        { opacity: 1, transform: 'scale(1)' },
+      ],
+      { duration: 340, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
+    )
+  }
+
+  /** The minimized bar flies down to the model picker and becomes the circle. */
+  const toDot = () => {
+    const track = document.querySelector(`#${ROOT_ID} .um-bar`)
+    const from = track && track.getBoundingClientRect()
+    const { pct } = barReading()
+    const used = UM.clamp(pct, 0, 100)
+    const shown = settings.barFill === 'remaining' ? 100 - used : used
+    liveMessage = 'Usage gauge is now a small circle by the model picker. Click it to bring the bar back.'
+    save({ isDot: true })
+    const dot = document.querySelector(`#${ROOT_ID} .um-dot`)
+    if (!dot) return
+    const to = dot.getBoundingClientRect()
+    if (reducedMotion() || !from) return
+    dot.style.opacity = '0'
+    fly(from, to, shown, UM.blendColor(used, settings))
+    // The circle pops in just as the flight lands.
+    setTimeout(() => {
+      dot.style.opacity = ''
+      popIn(dot)
+    }, 520)
+  }
+
+  /** The circle flies back up and stretches into the minimized bar. */
+  const fromDot = () => {
+    const dot = document.querySelector(`#${ROOT_ID} .um-dot`)
+    const from = dot && dot.getBoundingClientRect()
+    const { pct } = barReading()
+    const used = UM.clamp(pct, 0, 100)
+    const shown = settings.barFill === 'remaining' ? 100 - used : used
+    liveMessage = 'Usage bar is back.'
+    save({ isDot: false })
+    focusLater('.um-icon[data-role="dot"]')
+    const root = document.getElementById(ROOT_ID)
+    const track = root && root.querySelector('.um-bar')
+    if (!track || reducedMotion() || !from) return
+    const to = track.getBoundingClientRect()
+    root.style.visibility = 'hidden'
+    fly(from, to, shown, UM.blendColor(used, settings)).then(() => {
+      const now = document.getElementById(ROOT_ID)
+      if (!now) return
+      now.style.visibility = ''
+      now.animate?.([{ opacity: 0.4 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' })
+    })
+    // In case the gauge was redrawn mid-flight.
+    setTimeout(() => {
+      const now = document.getElementById(ROOT_ID)
+      if (now) now.style.visibility = ''
+    }, 1000)
+  }
+
   const build = () => {
     const [full, mini] = UM.THICKNESS[settings.thickness]
     const live = el('span', { class: 'um-sr', role: 'status', 'aria-live': 'polite' }, liveMessage)
 
-    // Three sizes: thin bar, tiles, tiles with details. + always grows one
-    // step and − always shrinks one; each shows only where it can act.
+    // Four sizes: a circle by the model picker, thin bar, tiles, tiles with
+    // details. + always grows one step and − always shrinks one; each shows
+    // only where it can act. The circle grows back by clicking it.
+    if (settings.isDot) return buildDot(live)
+
     const grow = () => {
       if (settings.isMinimized) save({ isMinimized: false })
       else {
@@ -575,15 +787,17 @@
     const isSide = placement === 'left' || placement === 'right'
 
     if (settings.isMinimized) {
+      const plus = () => iconButton('+', 'Show the usage gauge', grow, { 'data-role': 'grow' })
+      const minus = () => iconButton('−', 'Shrink to a small circle by the model picker', toDot, { 'data-role': 'dot' })
       return el(
         'section',
         { id: ROOT_ID, class: 'um-root um-minimized', 'aria-label': 'Usage gauge (minimized)' },
         placement === 'float' ? dragHandle() : null,
         ...(isSide
-          ? [iconButton('+', 'Show the usage gauge', grow, { 'data-role': 'grow' }), bar(full, true)]
+          ? [plus(), minus(), bar(full, true)]
           : placement === 'float'
-            ? [el('div', { class: 'um-min-row' }, bar(mini), iconButton('+', 'Show the usage gauge', grow, { 'data-role': 'grow' }))]
-            : [bar(mini), iconButton('+', 'Show the usage gauge', grow, { 'data-role': 'grow' })]),
+            ? [el('div', { class: 'um-min-row' }, bar(mini), minus(), plus())]
+            : [bar(mini), minus(), plus()]),
         live,
       )
     }
@@ -745,8 +959,11 @@
     return side === 'right' ? area.right - EDGE - (box.right + GAP) : box.left - GAP - (area.left + EDGE)
   }
 
-  /** Top, Left, Right and Floating sit over the page; Above and Below sit in its flow. */
-  const isFloating = () => ['top', 'left', 'right', 'float'].includes(placement)
+  /** Top, Left, Right, Floating and the circle sit over the page; Above and Below sit in its flow. */
+  const isFloating = () => ['top', 'left', 'right', 'float', 'dot'].includes(placement)
+
+  /** Where the gauge goes now: the circle when it is that small, else its position. */
+  const currentPlacement = composer => (settings.isDot ? 'dot' : effectivePlacement(composer))
 
   /**
    * The classes that lay the gauge out for its position: `um-stack` stacks
@@ -756,6 +973,7 @@
   const positionClass = () => {
     const side = placement === 'left' || placement === 'right'
     const win = placement === 'float'
+    if (placement === 'dot') return 'um-pos-dot um-float um-dotmode'
     return `um-pos-${placement}${isFloating() ? ' um-float' : ''}${side || win ? ' um-stack' : ''}${
       side ? ' um-side' : ''
     }${win ? ' um-floatwin' : ''}`
@@ -786,16 +1004,67 @@
   const GAP = 16
   const EDGE = 8
 
+  const DOT_SIZE = 24
+
+  /**
+   * claude.ai's model picker inside the message box: by its test id when it
+   * has one, else the short button naming a model.
+   */
+  const modelPicker = composer => {
+    const tagged = composer.querySelector('[data-testid*="model-selector" i], [data-testid*="model-picker" i]')
+    if (tagged) return tagged
+    return (
+      [...composer.querySelectorAll('button')].find(b => {
+        const t = (b.textContent || '').trim()
+        return t.length > 0 && t.length < 40 && /\b(opus|sonnet|haiku|fable|claude)\b/i.test(t)
+      }) || null
+    )
+  }
+
+  /**
+   * The circle sits just left of the model picker, centered on it. Without
+   * one it sits beside the message box's bottom right corner (outside it when
+   * there's room, else just below it). Its pop-up opens upward, toward the
+   * side with room.
+   */
+  const placeDot = (root, composer, box, vw, vh) => {
+    const picker = modelPicker(composer)
+    const area = chatArea(vw)
+    let x
+    let y
+    if (picker && picker.getBoundingClientRect().width > 0) {
+      const r = picker.getBoundingClientRect()
+      x = r.left - 8 - DOT_SIZE
+      y = r.top + r.height / 2 - DOT_SIZE / 2
+    } else if (box.right + 10 + DOT_SIZE <= area.right - EDGE) {
+      x = box.right + 10
+      y = box.bottom - DOT_SIZE - 10
+    } else {
+      x = box.right - DOT_SIZE
+      y = box.bottom + 6
+    }
+    x = UM.clamp(x, EDGE, vw - DOT_SIZE - EDGE)
+    y = UM.clamp(y, EDGE, vh - DOT_SIZE - 4)
+    Object.assign(root.style, { left: `${Math.round(x)}px`, top: `${Math.round(y)}px`, width: '', bottom: '', maxHeight: '' })
+    root.classList.toggle('um-pop-left', x < 300)
+    root.classList.toggle('um-pop-below', y < 260)
+  }
+
   /**
    * Places a floating gauge: Top across the chat column just below its
    * title; Left or Right beside the message box, bottoms aligned, never
    * taller than the room below the title (it scrolls inside instead);
-   * Floating wherever it was dragged, kept inside the window.
+   * Floating wherever it was dragged, kept inside the window; the circle by
+   * the model picker.
    */
   const placeFloating = composer => {
     const root = document.getElementById(ROOT_ID)
     if (!root || !composer || !isFloating()) return
     const box = composer.getBoundingClientRect()
+    if (placement === 'dot') {
+      placeDot(root, composer, box, document.documentElement.clientWidth, document.documentElement.clientHeight)
+      return
+    }
     const vw = document.documentElement.clientWidth
     const vh = document.documentElement.clientHeight
     const top = headerBottom() + EDGE
@@ -1380,7 +1649,7 @@
    */
   const NO_DRAG = 'button, a, input, select, textarea, [contenteditable], [role="button"]:not(.um-drag)'
   const onGaugePointerDown = ev => {
-    if (ev.button !== 0 || dock || arrange.isOn) return
+    if (ev.button !== 0 || dock || arrange.isOn || settings.isDot) return
     if (ev.target.closest(NO_DRAG)) return
     dockDragStart(ev)
   }
@@ -1399,7 +1668,7 @@
         return
       }
       const hadFocus = old && old.contains(document.activeElement)
-      placement = effectivePlacement(composer)
+      placement = currentPlacement(composer)
       const next = build()
       next.addEventListener('pointerdown', onGaugePointerDown)
       if (arrange.isOn) next.classList.add('um-arranging')
@@ -1417,7 +1686,7 @@
         else document.body.append(next)
       }
       placeFloating(composer)
-      if (!settings.guideSeen) scheduleGuide()
+      if (!settings.guideSeen && !settings.isDot) scheduleGuide()
       if (hadFocus && !next.contains(document.activeElement)) focusLater('button')
       liveMessage = ''
     } catch {
@@ -1470,7 +1739,7 @@
         onNavigate()
         const composer = findComposer()
         const root = document.getElementById(ROOT_ID)
-        if (composer && (!isPlaced(root, composer) || effectivePlacement(composer) !== placement)) render()
+        if (composer && (!isPlaced(root, composer) || currentPlacement(composer) !== placement)) render()
         else if (!composer && root) root.remove()
         else placeFloating(composer)
       })
@@ -1480,7 +1749,7 @@
     // a side panel moves above the message box (or back) as room comes and goes.
     window.addEventListener('resize', () => {
       const composer = findComposer()
-      if (composer && effectivePlacement(composer) !== placement) render()
+      if (composer && currentPlacement(composer) !== placement) render()
       else placeFloating(composer)
     })
 

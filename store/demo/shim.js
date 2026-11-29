@@ -5,6 +5,8 @@
   const settings = {
     ...(q.has('advanced') ? { advanced: q.get('advanced') === '1' } : {}),
     isMinimized: q.get('min') === '1',
+    // dot=1: the circle by the model picker (the smallest size).
+    isDot: q.get('dot') === '1',
     // The one-time placement guide shows only when asked for (guide=1).
     guideSeen: q.get('guide') !== '1',
     palette: q.get('palette') || 'traffic',
@@ -164,5 +166,27 @@
     const s = document.createElement('style')
     s.textContent = '#um-usage-meter .um-tip { opacity: 1 !important; visibility: visible !important; }'
     document.head.append(s)
+  }
+  // pop=1: hold the circle's pop-up open, which normally needs a pointer hovering.
+  if (q.get('pop') === '1') {
+    const s = document.createElement('style')
+    s.textContent =
+      '#um-usage-meter .um-dot-pop { opacity: 1 !important; visibility: visible !important; transform: none !important; } #um-usage-meter .um-pop-fill { transform: none !important; }'
+    document.head.append(s)
+  }
+  // flight=0.4: click − on the minimized bar and freeze the flight to the
+  // circle at that fraction of the way, for checking the animation.
+  if (q.get('flight')) {
+    addEventListener('load', () =>
+      setTimeout(() => {
+        document.querySelector('#um-usage-meter [data-role="dot"]')?.click()
+        const at = Number(q.get('flight'))
+        for (const a of document.getAnimations()) {
+          const total = a.effect?.getComputedTiming().endTime || 0
+          a.currentTime = total * at
+          a.pause()
+        }
+      }, 800),
+    )
   }
 })()

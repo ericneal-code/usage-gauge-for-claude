@@ -103,6 +103,34 @@
         box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06), 0 0 0 1px rgba(31, 30, 29, 0.12);
         padding: 16px 18px 46px;
         color: rgba(128, 128, 128, 1);
+        position: relative;
+      }
+      /* A stand-in for claude.ai's toolbar: the model picker, then send. */
+      .tools {
+        position: absolute;
+        right: 12px;
+        bottom: 10px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .tools .model {
+        padding: 5px 8px;
+        border: 0;
+        border-radius: 8px;
+        background: transparent;
+        color: hsl(var(--text-300, 0 0% 35%));
+        font: inherit;
+        font-size: 13.5px;
+      }
+      .tools .send {
+        width: 32px;
+        height: 32px;
+        border: 0;
+        border-radius: 9px;
+        background: #c96442;
+        color: #fff;
+        font-size: 16px;
       }
       /* Demo only: no keyboard-focus ring in the screenshots. */
       #um-usage-meter button:focus-visible {
@@ -133,7 +161,7 @@
     </div>
     <div class="wrap">
       <fieldset>
-        <div class="box"><div contenteditable="true" class="ProseMirror" style="outline: none">Reply…</div></div>
+        <div class="box"><div contenteditable="true" class="ProseMirror" style="outline: none">Reply…</div><div class="tools"><button type="button" class="model">Opus 5.5 ⌄</button><button type="button" class="send" aria-label="Send">↑</button></div></div>
       </fieldset>
     </div>
     </div>

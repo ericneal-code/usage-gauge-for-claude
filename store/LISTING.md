@@ -38,7 +38,7 @@ To rebuild the packages: `.\build.ps1`.
 | Field | Value |
 |---|---|
 | Name | Usage Gauge for Claude |
-| Version | 1.3.1 |
+| Version | 1.4.0 |
 | Category | Chrome: **Productivity** (sub-category: Tools). Firefox (it has no Productivity category): **Alerts & Updates**, plus **Other** if it allows a second |
 | Language | English |
 | Homepage | https://github.com/ericneal-code/usage-gauge-for-claude |
@@ -66,7 +66,7 @@ For Chrome (plain text only), paste `store/description-plain.txt` instead: the s
 >
 > **Designed to belong**
 > • Built to match claude.ai: the same type, spacing and colors, in light and dark mode
-> • Shrinks to a single thin bar when you just want a glance, or expands to full details when you want more
+> • Shrinks to a thin bar, or all the way down to a tiny ring by the model picker that opens a usage card on hover. Expands to full details when you want more
 > • Smooth, understated motion that respects your system's reduced-motion setting
 >
 > **Put it exactly where you want it**

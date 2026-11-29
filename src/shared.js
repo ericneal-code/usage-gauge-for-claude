@@ -34,6 +34,8 @@
     order: ['chat', 'processed', 'speed', 'cost', 'five_hour', 'seven_day', 'messages'],
     hidden: ['messages'],
     isMinimized: false,
+    /** Smallest size: a small circle by the model picker, with usage in a pop-up. */
+    isDot: false,
     showBadge: true,
     alertsOn: false,
     alertAt: 80,
@@ -119,7 +121,7 @@
     if (s.sideSnap !== 'near') s.sideSnap = 'edge'
     if (!CHECK_RATES.includes(Number(s.checkMinutes))) s.checkMinutes = DEFAULT_SETTINGS.checkMinutes
     s.checkMinutes = Number(s.checkMinutes)
-    for (const k of ['isMinimized', 'showBadge', 'alertsOn', 'advanced', 'dragSnap', 'guideSeen']) s[k] = Boolean(s[k])
+    for (const k of ['isMinimized', 'isDot', 'showBadge', 'alertsOn', 'advanced', 'dragSnap', 'guideSeen']) s[k] = Boolean(s[k])
     return s
   }
 

@@ -190,6 +190,14 @@ html[data-mode='dark'] #um-usage-meter {
   visibility: visible;
 }
 
+/* Below the message box, the tooltip (which opens upward) would fall behind
+   the message box, which claude.ai draws on its own layer. The gauge gets a
+   layer above it, so its tooltip always shows. */
+#um-usage-meter.um-pos-below {
+  position: relative;
+  z-index: 30;
+}
+
 @media (prefers-reduced-motion: reduce) {
   #um-usage-meter .um-tip {
     transition: none;
@@ -1053,4 +1061,262 @@ html.um-dock-grabbing * {
     scale: 1;
     transition: opacity 0.2s ease;
   }
+}
+
+/* ---- the circle ------------------------------------------------------------
+   The smallest size: a ring by the model picker. Hovering it opens a small
+   window with both limits; clicking it brings the bar back. */
+
+#um-usage-meter.um-dotmode {
+  position: fixed;
+  z-index: 40;
+  width: auto;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  container-type: normal;
+  cursor: default;
+}
+
+html[data-mode='dark'] #um-usage-meter.um-dotmode {
+  box-shadow: none;
+}
+
+#um-usage-meter .um-dot {
+  display: block;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--um-surface);
+  box-shadow: 0 0 0 1px var(--um-ring), 0 1px 3px rgb(0 0 0 / 0.08);
+  cursor: pointer;
+  transition: transform 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.4), box-shadow 0.18s ease;
+}
+
+#um-usage-meter .um-dot:hover {
+  transform: scale(1.12);
+  box-shadow: 0 0 0 1px var(--um-ring), 0 4px 12px rgb(0 0 0 / 0.16);
+}
+
+#um-usage-meter .um-dot:focus-visible {
+  outline: 2px solid var(--um-focus);
+  outline-offset: 2px;
+}
+
+#um-usage-meter .um-ring {
+  display: block;
+  width: 24px;
+  height: 24px;
+}
+
+#um-usage-meter .um-ring-track,
+#um-usage-meter .um-ring-fill {
+  fill: none;
+  stroke-width: 3.2;
+}
+
+#um-usage-meter .um-ring-track {
+  stroke: var(--um-track);
+}
+
+#um-usage-meter .um-ring-fill {
+  stroke-linecap: round;
+}
+
+/* The pop-up: rises out of the circle, and lingers a moment after the
+   pointer leaves so it can be reached. */
+#um-usage-meter .um-dot-pop {
+  position: absolute;
+  right: -12px;
+  bottom: calc(100% + 12px);
+  width: 264px;
+  padding: 14px 14px 12px;
+  border-radius: 14px;
+  background: var(--um-surface);
+  color: var(--um-text);
+  box-shadow: 0 0 0 1px var(--um-ring), 0 18px 44px rgb(0 0 0 / 0.18), 0 4px 12px rgb(0 0 0 / 0.08);
+  text-align: left;
+  cursor: default;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(8px) scale(0.92);
+  transform-origin: calc(100% - 24px) calc(100% + 12px);
+  transition: opacity 0.16s ease 0.15s, transform 0.22s ease 0.15s, visibility 0s linear 0.37s;
+}
+
+html[data-mode='dark'] #um-usage-meter .um-dot-pop {
+  box-shadow: 0 0 0 1px var(--um-ring), 0 18px 44px rgb(0 0 0 / 0.5), 0 4px 12px rgb(0 0 0 / 0.3);
+}
+
+/* A bridge over the gap, so moving from the circle to the pop-up keeps it open. */
+#um-usage-meter .um-dot-pop::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 14px;
+}
+
+#um-usage-meter.um-pop-left .um-dot-pop {
+  right: auto;
+  left: -12px;
+  transform-origin: 24px calc(100% + 12px);
+}
+
+#um-usage-meter.um-pop-below .um-dot-pop {
+  bottom: auto;
+  top: calc(100% + 12px);
+  transform: translateY(-8px) scale(0.92);
+  transform-origin: calc(100% - 24px) -12px;
+}
+
+#um-usage-meter.um-pop-below .um-dot-pop::after {
+  top: auto;
+  bottom: 100%;
+}
+
+#um-usage-meter.um-dotmode:hover .um-dot-pop,
+#um-usage-meter .um-dot:focus-visible + .um-dot-pop,
+#um-usage-meter .um-dot-pop:focus-within {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition: opacity 0.18s ease, transform 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.25), visibility 0s;
+}
+
+#um-usage-meter .um-pop-title {
+  margin-bottom: 2px;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+#um-usage-meter .um-pop-limit {
+  margin-top: 10px;
+}
+
+#um-usage-meter .um-pop-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 12.5px;
+}
+
+#um-usage-meter .um-pop-name {
+  color: var(--um-muted);
+}
+
+#um-usage-meter .um-pop-pct {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+#um-usage-meter .um-pop-bar {
+  height: 6px;
+  margin-top: 5px;
+  border-radius: 999px;
+  background: var(--um-track);
+  overflow: hidden;
+}
+
+/* The bars fill in as the pop-up opens. */
+#um-usage-meter .um-pop-fill {
+  height: 100%;
+  border-radius: 999px;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.2s ease 0.15s;
+}
+
+#um-usage-meter.um-dotmode:hover .um-pop-fill,
+#um-usage-meter .um-dot:focus-visible + .um-dot-pop .um-pop-fill,
+#um-usage-meter .um-dot-pop:focus-within .um-pop-fill {
+  transform: scaleX(1);
+  transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 0.08s;
+}
+
+#um-usage-meter .um-pop-reset {
+  margin-top: 4px;
+  color: var(--um-muted);
+  font-size: 11px;
+}
+
+#um-usage-meter .um-pop-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+#um-usage-meter .um-pop-btn {
+  flex: 1 1 0;
+  padding: 7px 8px;
+  border-radius: 9px;
+  color: var(--um-text);
+  box-shadow: inset 0 0 0 1px var(--um-ring);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, filter 0.15s ease;
+}
+
+#um-usage-meter .um-pop-btn:hover {
+  background: var(--um-hover);
+}
+
+#um-usage-meter .um-pop-btn.um-pop-primary {
+  background: #c96442;
+  color: #fff;
+  box-shadow: none;
+}
+
+#um-usage-meter .um-pop-btn.um-pop-primary:hover {
+  filter: brightness(1.08);
+}
+
+#um-usage-meter .um-pop-btn:focus-visible {
+  outline: 2px solid var(--um-focus);
+  outline-offset: 2px;
+}
+
+#um-usage-meter .um-pop-hint {
+  margin-top: 10px;
+  color: var(--um-muted);
+  font-size: 11px;
+  text-align: center;
+}
+
+/* The copy of the bar that flies between the bar and the circle. */
+.um-flyer {
+  position: fixed;
+  z-index: 2147483000;
+  overflow: hidden;
+  background: hsl(var(--bg-400, 0 0% 90%));
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.18);
+  pointer-events: none;
+}
+
+.um-flyer-fill {
+  height: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #um-usage-meter .um-dot,
+  #um-usage-meter .um-dot-pop,
+  #um-usage-meter .um-pop-fill {
+    transition: opacity 0.12s ease, visibility 0s;
+    transform: none;
+  }
+  #um-usage-meter .um-dot:hover {
+    transform: none;
+  }
+}
+
+#um-usage-meter .um-pop-reset::first-letter {
+  text-transform: uppercase;
 }

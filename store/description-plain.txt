@@ -5,7 +5,7 @@ Usage Gauge adds a slim, polished gauge to claude.ai that looks like it was alwa
 
 Designed to belong
 • Built to match claude.ai: the same type, spacing and colors, in light and dark mode
-• Shrinks to a single thin bar when you just want a glance, or expands to full details when you want more
+• Shrinks to a thin bar, or all the way down to a tiny ring by the model picker that opens a usage card on hover. Expands to full details when you want more
 • Smooth, understated motion that respects your system's reduced-motion setting
 
 Put it exactly where you want it
