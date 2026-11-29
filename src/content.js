@@ -338,15 +338,14 @@
     const fill = vertical
       ? { height: `${shown}%`, width: '100%', background: UM.blendColor(used, settings) }
       : { width: `${shown}%`, background: UM.blendColor(used, settings) }
-    // Any bar can be dragged to lift the gauge and dock it elsewhere (see
-    // dockDragStart); a side panel's bar also switches sides with ←/→. A
-    // side bar's tooltip opens on the side with room.
+    // The whole gauge can be dragged to lift it and dock it elsewhere (see
+    // onGaugePointerDown); a side panel's bar also switches sides with ←/→.
+    // A side bar's tooltip opens on the side with room.
     const side = vertical ? sideBarControls() : null
     return el(
       'div',
       {
         class: `um-bar-wrap${vertical ? ` um-vertical ${side.tipClass}` : ''}`,
-        onpointerdown: dockDragStart,
       },
       el(
         'div',
@@ -356,8 +355,8 @@
           role: 'progressbar',
           tabindex: 0,
           'aria-label': vertical
-            ? `${label}. Drag it to move the gauge, or use the arrow keys to switch the bar's side.`
-            : `${label}. Drag it to move the gauge.`,
+            ? `${label}. Drag the gauge to move it, or use the arrow keys to switch the bar's side.`
+            : `${label}. Drag the gauge to move it.`,
           'aria-valuetext': detail,
           'aria-valuemin': 0,
           'aria-valuemax': 100,
@@ -891,12 +890,11 @@
 
   /**
    * The floating window's title strip: drag it to move the window or dock it
-   * (dockDragStart), or focus it and use the arrow keys (Shift for bigger
+   * (like the rest of the gauge), or focus it and use the arrow keys (Shift for bigger
    * steps). Where it ends up is saved.
    */
   const dragHandle = () => {
     const moveTo = (x, y) => save({ floatX: Math.round(x), floatY: Math.round(y) })
-    const onpointerdown = dockDragStart
     const onkeydown = ev => {
       const step = ev.shiftKey ? 40 : 10
       const delta = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[ev.key]
@@ -914,7 +912,6 @@
         role: 'button',
         title: 'Drag to move',
         'aria-label': 'Move the usage gauge: drag it, or use the arrow keys',
-        onpointerdown,
         onkeydown,
       },
       el('span', { class: 'um-grip', 'aria-hidden': 'true' }, '⠿'),
@@ -1184,7 +1181,7 @@
   // ---- placement guide ------------------------------------------------------
   // Shown once, the first time the gauge appears: every spot it can dock to,
   // outlined and named (the current one marked), with a card explaining how
-  // to move it. Any click or Esc closes it; a press on the bar closes it and
+  // to move it. Any click or Esc closes it; a press on the gauge closes it and
   // starts a drag, so it can be tried straight away.
 
   let guide = null
@@ -1278,7 +1275,7 @@
       el(
         'p',
         { class: 'um-guide-text', id: 'um-guide-text' },
-        'Drag the bar to any of the outlined spots to dock it there, or drop it anywhere else to keep it floating.',
+        'Drag the gauge from anywhere on it to one of the outlined spots to dock it there, or drop it anywhere else to keep it floating.',
       ),
       el(
         'ul',
@@ -1324,7 +1321,7 @@
     const { layer, root, off } = guide
     guide = null
     off()
-    // Saved without redrawing the gauge, so a press on the bar that closed
+    // Saved without redrawing the gauge, so a press on the gauge that closed
     // the guide still carries on into a drag.
     settings = UM.normalizeSettings({ ...settings, guideSeen: true })
     UM.saveSettings(settings)
@@ -1333,6 +1330,20 @@
     layer.classList.remove('um-guide-shown')
     layer.classList.add('um-guide-out')
     setTimeout(() => layer.remove(), reducedMotion() ? 0 : 240)
+  }
+
+  /**
+   * The whole gauge is the grab area: pressing anywhere on it and moving
+   * lifts it into the drag card (dockDragStart waits for a few pixels of
+   * movement, so plain clicks are untouched). Presses on its controls
+   * (buttons, links, fields) stay with them, and Arrange mode keeps its own
+   * clicks. The floating window's title strip is a control but drags too.
+   */
+  const NO_DRAG = 'button, a, input, select, textarea, [contenteditable], [role="button"]:not(.um-drag)'
+  const onGaugePointerDown = ev => {
+    if (ev.button !== 0 || dock || arrange.isOn) return
+    if (ev.target.closest(NO_DRAG)) return
+    dockDragStart(ev)
   }
 
   const render = () => {
@@ -1347,6 +1358,8 @@
       const hadFocus = old && old.contains(document.activeElement)
       placement = effectivePlacement(composer)
       const next = build()
+      next.addEventListener('pointerdown', onGaugePointerDown)
+      if (arrange.isOn) next.classList.add('um-arranging')
       next.className += ` ${positionClass()}`
       if (justDocked) {
         // Just dropped: settle into place.

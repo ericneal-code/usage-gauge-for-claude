@@ -9,7 +9,7 @@ Designed to belong
 • Smooth, understated motion that respects your system's reduced-motion setting
 
 Put it exactly where you want it
-• Just drag it: pick up the bar and every spot it can dock to lights up as you get close. Let go to snap it into place
+• Just drag it: pick up the gauge from anywhere and every spot it can dock to lights up as you get close. Let go to snap it into place
 • Above or below the message box, pinned to the top of the chat, as a full-height bar on the left or right, or as a floating window anywhere on the page
 • Hold Alt to drop it as a floating window anywhere, even over a dock spot
 • A quick guide the first time shows every spot it can go

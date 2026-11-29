@@ -38,7 +38,7 @@ To rebuild the packages: `.\build.ps1`.
 | Field | Value |
 |---|---|
 | Name | Usage Gauge for Claude |
-| Version | 1.3.0 |
+| Version | 1.3.1 |
 | Category | Chrome: **Productivity** (sub-category: Tools). Firefox (it has no Productivity category): **Alerts & Updates**, plus **Other** if it allows a second |
 | Language | English |
 | Homepage | https://github.com/ericneal-code/usage-gauge-for-claude |
@@ -70,7 +70,7 @@ For Chrome (plain text only), paste `store/description-plain.txt` instead: the s
 > • Smooth, understated motion that respects your system's reduced-motion setting
 >
 > **Put it exactly where you want it**
-> • Just drag it: pick up the bar and every spot it can dock to lights up as you get close. Let go to snap it into place
+> • Just drag it: pick up the gauge from anywhere and every spot it can dock to lights up as you get close. Let go to snap it into place
 > • Above or below the message box, pinned to the top of the chat, as a full-height bar on the left or right, or as a floating window anywhere on the page
 > • Hold Alt to drop it as a floating window anywhere, even over a dock spot
 > • A quick guide the first time shows every spot it can go

@@ -649,9 +649,23 @@ html.um-dock-grabbing * {
   transition: opacity 0.15s ease;
 }
 
-#um-usage-meter .um-bar-wrap {
+/* The whole gauge is the grab area (its controls keep their pointer). Text
+   isn't selectable, so a drag never starts highlighting tile text. */
+#um-usage-meter {
   cursor: grab;
   touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+#um-usage-meter button,
+#um-usage-meter a {
+  cursor: pointer;
+}
+
+/* Arrange mode is about clicking tiles, not moving the gauge. */
+#um-usage-meter.um-arranging {
+  cursor: auto;
 }
 
 .um-dock-layer {
@@ -1022,22 +1036,6 @@ html.um-dock-grabbing * {
   outline-offset: 2px;
 }
 
-/* The bar to grab glows while the guide is open. */
-#um-usage-meter.um-guide-target .um-bar-wrap {
-  border-radius: 999px;
-  animation: um-guide-grab 1.6s ease-in-out infinite;
-}
-
-@keyframes um-guide-grab {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 rgb(217 119 87 / 0);
-  }
-  50% {
-    box-shadow: 0 0 0 5px rgb(217 119 87 / 0.35);
-  }
-}
-
 /* Closing: everything fades together. */
 .um-guide.um-guide-out {
   transition: opacity 0.22s ease;
@@ -1054,9 +1052,5 @@ html.um-dock-grabbing * {
     translate: -50% -50%;
     scale: 1;
     transition: opacity 0.2s ease;
-  }
-  #um-usage-meter.um-guide-target .um-bar-wrap {
-    animation: none;
-    box-shadow: 0 0 0 3px rgb(217 119 87 / 0.5);
   }
 }
