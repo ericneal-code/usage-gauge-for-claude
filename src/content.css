@@ -1297,12 +1297,12 @@ html[data-mode='dark'] #um-usage-meter .um-dot-pop {
   z-index: 2147483000;
   overflow: hidden;
   background: hsl(var(--bg-400, 0 0% 90%));
-  box-shadow: 0 6px 18px rgb(0 0 0 / 0.18);
   pointer-events: none;
 }
 
 .um-flyer-fill {
   height: 100%;
+  border-radius: 999px;
 }
 
 @media (prefers-reduced-motion: reduce) {

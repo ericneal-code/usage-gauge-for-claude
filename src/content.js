@@ -641,21 +641,29 @@
     )
   }
 
+  const FLIGHT_MS = 620
+
   /**
    * Flies a copy of the bar from one rectangle to another, reshaping on the
    * way (a pill becomes a circle, or back). It lifts a little mid-flight, so
-   * the move reads as one arc. Resolves when it lands; skipped with reduced
-   * motion.
+   * the move reads as one arc, and its shadow eases off as it lands, so it
+   * arrives looking exactly like what it lands on. It stays in place when it
+   * lands: the caller shows the real thing underneath, then calls the
+   * returned remove(), so there is never a frame with neither. Resolves with
+   * remove() on landing (also if the flight never runs, e.g. in a
+   * background tab); null with reduced motion.
    */
   const fly = (from, to, shown, color) =>
     new Promise(resolve => {
-      if (reducedMotion() || !from || !to || typeof document.body.animate !== 'function') return resolve()
+      if (reducedMotion() || !from || !to || typeof document.body.animate !== 'function') return resolve(null)
       const flyer = el(
         'div',
         { class: 'um-flyer', 'aria-hidden': 'true' },
         el('div', { class: 'um-flyer-fill', style: { width: `${shown}%`, background: color } }),
       )
       document.body.append(flyer)
+      const lifted = '0 6px 18px rgba(0, 0, 0, 0.18)'
+      const landed = '0 0 0 rgba(0, 0, 0, 0)'
       const frame = (r, extra = {}) => ({
         left: `${r.left}px`,
         top: `${r.top}px`,
@@ -674,36 +682,32 @@
       const cy = Math.min(from.top + from.height / 2, to.top + to.height / 2) - 22
       const anim = flyer.animate(
         [
-          frame(from, { opacity: 1 }),
-          { ...frame({ left: cx - mid.width / 2, top: cy - mid.height / 2, ...mid }), opacity: 1, offset: 0.45 },
-          { ...frame(to), opacity: 1, offset: 0.88 },
-          frame(to, { opacity: 0 }),
+          frame(from, { boxShadow: landed }),
+          { ...frame({ left: cx - mid.width / 2, top: cy - mid.height / 2, ...mid }), boxShadow: lifted, offset: 0.45 },
+          frame(to, { boxShadow: landed }),
         ],
-        { duration: 620, easing: 'cubic-bezier(0.5, 0, 0.25, 1)', fill: 'forwards' },
+        { duration: FLIGHT_MS, easing: 'cubic-bezier(0.5, 0, 0.25, 1)', fill: 'forwards' },
       )
-      let done = false
-      const finish = () => {
-        if (done) return
-        done = true
-        flyer.remove()
-        resolve()
+      const remove = () => flyer.remove()
+      let landedOnce = false
+      const land = () => {
+        if (landedOnce) return
+        landedOnce = true
+        resolve(remove)
       }
-      anim.onfinish = finish
-      anim.oncancel = finish
-      setTimeout(finish, 900)
+      anim.onfinish = land
+      anim.oncancel = land
+      setTimeout(land, FLIGHT_MS + 300)
+      // Never leave the copy behind.
+      setTimeout(remove, FLIGHT_MS + 1500)
     })
 
-  /** Pops an element in where the flight landed. */
-  const popIn = (node, from = 0.55) => {
-    if (!node || reducedMotion() || typeof node.animate !== 'function') return
-    node.animate(
-      [
-        { opacity: 0, transform: `scale(${from})` },
-        { opacity: 1, transform: 'scale(1.12)', offset: 0.6 },
-        { opacity: 1, transform: 'scale(1)' },
-      ],
-      { duration: 340, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
-    )
+  /** Removes the copy once the browser has drawn what replaces it. */
+  const removeAfterPaint = remove => {
+    if (!remove) return
+    requestAnimationFrame(() => requestAnimationFrame(remove))
+    // Backstop for when no frames are drawn (a background tab).
+    setTimeout(remove, 250)
   }
 
   /** The minimized bar flies down to the model picker and becomes the circle. */
@@ -720,12 +724,29 @@
     const to = dot.getBoundingClientRect()
     if (reducedMotion() || !from) return
     dot.style.opacity = '0'
-    fly(from, to, shown, UM.blendColor(used, settings))
-    // The circle pops in just as the flight lands.
-    setTimeout(() => {
+    fly(from, to, shown, UM.blendColor(used, settings)).then(remove => {
+      // Landed exactly on the circle: the solid copy crossfades into the
+      // ring, which gives a small settle.
       dot.style.opacity = ''
-      popIn(dot)
-    }, 520)
+      const settle = dot.animate?.(
+        [
+          { opacity: 0, transform: 'scale(1)' },
+          { opacity: 1, transform: 'scale(1.12)', offset: 0.45 },
+          { opacity: 1, transform: 'scale(1)' },
+        ],
+        { duration: 300, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
+      )
+      const copy = document.querySelector('.um-flyer')
+      // The copy fades only once the ring is fully in, so the two never both
+      // sit at half strength.
+      const fade = copy?.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: 120, delay: 140, easing: 'ease-out', fill: 'forwards' })
+      if (fade) fade.onfinish = remove
+      // Backstop for when no frames are drawn: end both where they'd finish.
+      setTimeout(() => {
+        settle?.finish()
+        remove?.()
+      }, 450)
+    })
   }
 
   /** The circle flies back up and stretches into the minimized bar. */
@@ -742,18 +763,24 @@
     const track = root && root.querySelector('.um-bar')
     if (!track || reducedMotion() || !from) return
     const to = track.getBoundingClientRect()
-    root.style.visibility = 'hidden'
-    fly(from, to, shown, UM.blendColor(used, settings)).then(() => {
-      const now = document.getElementById(ROOT_ID)
-      if (!now) return
-      now.style.visibility = ''
-      now.animate?.([{ opacity: 0.4 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' })
+    // Only the bar waits for the copy; the card around it (its + and −)
+    // fades in over the last stretch of the flight, so it is fully there
+    // when the copy lands.
+    track.style.visibility = 'hidden'
+    const cardIn = root.animate?.([{ opacity: 0 }, { opacity: 1 }], {
+      duration: 240,
+      delay: FLIGHT_MS - 260,
+      easing: 'ease-out',
+      fill: 'backwards',
     })
-    // In case the gauge was redrawn mid-flight.
-    setTimeout(() => {
-      const now = document.getElementById(ROOT_ID)
-      if (now) now.style.visibility = ''
-    }, 1000)
+    fly(from, to, shown, UM.blendColor(used, settings)).then(remove => {
+      // The real bar appears under the copy in the same frame (with its card
+      // fully in, should the fade not have run); the copy goes once the bar
+      // has been drawn.
+      cardIn?.finish()
+      track.style.visibility = ''
+      removeAfterPaint(remove)
+    })
   }
 
   const build = () => {

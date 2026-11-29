@@ -174,6 +174,48 @@
       '#um-usage-meter .um-dot-pop { opacity: 1 !important; visibility: visible !important; transform: none !important; } #um-usage-meter .um-pop-fill { transform: none !important; }'
     document.head.append(s)
   }
+  // trace=back (with dot=1) or trace=down (with min=1): run the trip between
+  // circle and bar and log, every frame, what is on screen there: the flying
+  // copy (and its opacity), the gauge's opacity and whether its bar or circle
+  // shows. Written into <pre id="trace"> for checking that no frame is blank.
+  if (q.get('trace')) {
+    addEventListener('load', () =>
+      setTimeout(() => {
+        const back = q.get('trace') === 'back'
+        document.querySelector(back ? '#um-usage-meter .um-dot' : '#um-usage-meter [data-role="dot"]')?.click()
+        const t0 = performance.now()
+        const rows = []
+        let last = ''
+        let samples = 0
+        let blank = 0
+        const step = () => {
+          const t = Math.round(performance.now() - t0)
+          const copy = document.querySelector('.um-flyer')
+          const root = document.getElementById('um-usage-meter')
+          const target = root && root.querySelector(back ? '.um-bar' : '.um-dot')
+          const vis = n => (n ? getComputedStyle(n).visibility === 'visible' : false)
+          const op = n => (n ? Number(getComputedStyle(n).opacity).toFixed(2) : '-')
+          const anim = copy ? copy.getAnimations()[0] : null
+          const state = `copy=${copy ? op(copy) : 'none'}  gauge=${op(root)}  target=${vis(target) ? op(target) : 'hidden'}`
+          samples++
+          // Blank: no copy on screen and the bar or circle not fully shown.
+          if (!copy && !(vis(target) && op(target) === '1.00' && op(root) === '1.00')) blank++
+          if (state !== last) rows.push(`${String(t).padStart(5)} ms  ${state}${anim ? `  flight=${Math.round(anim.currentTime || 0)}ms` : ''}`)
+          last = state
+          if (t < 1300) requestAnimationFrame(step)
+          else {
+            const pre = document.createElement('pre')
+            pre.id = 'trace'
+            pre.textContent = `trace=${q.get('trace')}  ${samples} frames, ${blank} blank\n` + rows.join('\n')
+            pre.style.cssText =
+              'position:fixed;inset:0;z-index:2147483647;margin:0;padding:16px;background:#fff;color:#111;font:13px/1.45 Consolas,monospace;white-space:pre'
+            document.body.append(pre)
+          }
+        }
+        requestAnimationFrame(step)
+      }, 800),
+    )
+  }
   // flight=0.4: click − on the minimized bar and freeze the flight to the
   // circle at that fraction of the way, for checking the animation.
   if (q.get('flight')) {
