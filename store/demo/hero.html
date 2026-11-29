@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Usage Gauge: drag it anywhere</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        width: 1280px;
+        height: 800px;
+        overflow: hidden;
+      }
+      body {
+        font: 15px/1.5 system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        background: #f5f4ef;
+        color: #1f1e1d;
+      }
+      .caption {
+        height: 92px;
+        box-sizing: border-box;
+        padding-top: 18px;
+        text-align: center;
+        border-bottom: 1px solid rgba(31, 30, 29, 0.1);
+      }
+      .caption h1 {
+        margin: 0;
+        font-size: 30px;
+        font-weight: 650;
+        letter-spacing: -0.01em;
+      }
+      .caption p {
+        margin: 2px 0 0;
+        font-size: 16px;
+        opacity: 0.7;
+      }
+      .window {
+        position: relative;
+        width: 1280px;
+        height: 708px;
+        overflow: hidden;
+      }
+      .window iframe {
+        display: block;
+        width: 1280px;
+        height: 708px;
+        border: 0;
+      }
+      /* Each spot's name, as the placement guide shows them. */
+      .tag {
+        position: absolute;
+        z-index: 5;
+        padding: 3px 10px;
+        border-radius: 999px;
+        background: #fff;
+        color: #1f1e1d;
+        box-shadow: 0 0 0 1px rgba(31, 30, 29, 0.14), 0 2px 6px rgba(0, 0, 0, 0.1);
+        font-size: 12px;
+        font-weight: 600;
+        white-space: nowrap;
+        transform: translate(-50%, -50%);
+      }
+      .tag.vertical {
+        padding: 10px 3px;
+        writing-mode: vertical-rl;
+        transform: translate(-50%, 0);
+      }
+      .tag.lit {
+        background: #d97757;
+        color: #fff;
+        box-shadow: none;
+      }
+      .tag small {
+        font-weight: 400;
+        opacity: 0.8;
+      }
+      /* Where the circle goes, by the model picker. */
+      .ring {
+        position: absolute;
+        z-index: 4;
+        box-sizing: border-box;
+        width: 32px;
+        height: 32px;
+        border: 1.5px dashed rgba(217, 119, 87, 0.9);
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.72);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="caption">
+      <h1>Drag it anywhere. It snaps into place.</h1>
+      <p>Every spot lights up as you drag: above or below the message box, the top, either side, or a circle by the model picker. Anywhere else, it floats.</p>
+    </div>
+    <div class="window" id="window">
+      <iframe
+        id="chat"
+        title="A chat with the gauge being dragged"
+        src="/chat/00000000-0000-4000-8000-000000000001?hdr=1&side=220&w=520&nocap=1&pb=64&pos=above&min=1&drag=Left%20%C2%B7%20next%20to%20the%20chat"
+      ></iframe>
+    </div>
+    <script>
+      // Once the drag is staged in the chat, name every spot it shows, and add
+      // the circle's spot by the model picker (the circle isn't a drag target).
+      setTimeout(() => {
+        const win = document.getElementById('window')
+        const doc = document.getElementById('chat').contentDocument
+        const lit = doc.querySelector('.um-dock-zone.um-dock-active')
+        const tag = (text, x, y, extra = '') => {
+          const t = document.createElement('div')
+          t.className = `tag ${extra}`
+          const [name, note] = text.split(' · ')
+          t.textContent = name
+          if (note) {
+            const s = document.createElement('small')
+            s.textContent = ` · ${note}`
+            t.append(s)
+          }
+          t.style.left = `${Math.round(x)}px`
+          t.style.top = `${Math.round(y)}px`
+          win.append(t)
+        }
+        for (const z of doc.querySelectorAll('.um-dock-zone')) {
+          const r = z.getBoundingClientRect()
+          const vertical = r.height > r.width * 2
+          const extra = `${vertical ? 'vertical' : ''} ${z === lit ? 'lit' : ''}`
+          if (vertical) tag(z.dataset.name, r.left + r.width / 2, r.top + 16, extra)
+          else tag(z.dataset.name, r.left + r.width / 2, r.top + r.height / 2, extra)
+        }
+        const picker = doc.querySelector('.tools .model')
+        if (picker) {
+          const p = picker.getBoundingClientRect()
+          const ring = document.createElement('div')
+          ring.className = 'ring'
+          const x = p.left - 8 - 24 - 4
+          const y = p.top + p.height / 2 - 16
+          ring.style.left = `${Math.round(x)}px`
+          ring.style.top = `${Math.round(y)}px`
+          win.append(ring)
+          tag('Circle · shrink with −', x + 16, y - 16)
+        }
+      }, 2200)
+    </script>
+  </body>
+</html>

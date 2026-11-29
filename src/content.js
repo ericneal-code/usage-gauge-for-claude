@@ -1392,6 +1392,8 @@
     for (const z of zones) {
       z.node = el('div', {
         class: `um-dock-zone ${z.width < z.height ? 'um-dock-zone-v' : 'um-dock-zone-h'}`,
+        // Its name, unseen (the card's hint names the one in reach); for tests and screenshots.
+        'data-name': zoneName(z),
         style: { left: `${z.left}px`, top: `${z.top}px`, width: `${z.width}px`, height: `${z.height}px` },
       })
       layer.append(z.node)
