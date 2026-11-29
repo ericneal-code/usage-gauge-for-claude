@@ -655,17 +655,21 @@
   const MORPH_MS = 820
 
   /**
-   * A stroke's shape: where it starts, which way it heads (radians, screen
-   * coordinates), its length (less its round end caps), thickness, how far
-   * round it wraps (0 straight, 1 one full turn), and where its colored part ends.
+   * A stroke's shape, described from its middle (so it bends from there):
+   * where its midpoint is, which way it runs there (radians, screen
+   * coordinates; it runs from where the bar's fill starts), its length (less
+   * its round end caps), thickness, how far round it wraps (0 straight, 1
+   * one full turn, clockwise), and how far from its start the colored part
+   * ends.
    */
   const barShape = (rect, shown) => {
     const vertical = rect.height > rect.width
     const thick = vertical ? rect.width : rect.height
     const long = vertical ? rect.height : rect.width
     return {
-      x: rect.left + thick / 2,
-      y: vertical ? rect.bottom - thick / 2 : rect.top + thick / 2,
+      x: rect.left + rect.width / 2,
+      y: rect.top + rect.height / 2,
+      // A side bar fills from the bottom up; a flat one from the left.
       heading: vertical ? -Math.PI / 2 : 0,
       length: Math.max(0, long - thick),
       width: thick,
@@ -676,11 +680,15 @@
     }
   }
 
+  /**
+   * The ring as a stroke: it starts at 12 o'clock and runs clockwise, so its
+   * middle is at 6 o'clock, running right to left.
+   */
   const ringShape = (box, shown) => {
     const cx = box.left + box.width / 2
     const cy = box.top + box.height / 2
     const length = 2 * Math.PI * RING_R
-    return { x: cx, y: cy - RING_R, heading: 0, length, width: RING_W, wrap: 1, lit: (length * shown) / 100 }
+    return { x: cx, y: cy + RING_R, heading: Math.PI, length, width: RING_W, wrap: 1, lit: (length * shown) / 100 }
   }
 
   const lerp = (a, b, t) => a + (b - a) * t
@@ -689,46 +697,60 @@
     return u * u * (3 - 2 * u)
   }
   const easeInOut = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
+  /** The turn from one heading to another the short way round (a half turn goes clockwise). */
+  const shortTurn = (from, to) => {
+    let d = to - from
+    while (d > Math.PI) d -= 2 * Math.PI
+    while (d <= -Math.PI) d += 2 * Math.PI
+    return d
+  }
 
   /**
-   * The stroke at progress p (0 = bar, 1 = ring): it travels the whole way,
-   * turns and shrinks over most of it, and starts bending a quarter of the
-   * way in, so the wrap happens on the move.
+   * The stroke at progress p (0 = bar, 1 = ring): it travels the whole way
+   * and shrinks over most of it, and from a fifth of the way in it bends,
+   * so the wrap happens on the move.
    */
   const shapeAt = (bar, ringS, p) => {
     const go = easeInOut(p)
-    const turn = smooth(p, 0, 0.75)
+    // The middle turns in step with the bend: for a flat bar the two cancel
+    // at the end where the fill starts, so it simply curls up; a side bar
+    // also leans a quarter turn from its middle as it bends.
+    const turn = smooth(p, 0.2, 1)
     const shrink = smooth(p, 0, 0.85)
-    // An arc: lifted a little above the straight line between the two starts.
+    // An arc: lifted a little above the straight line between the two middles.
     const lift = Math.min(60, 18 + Math.hypot(ringS.x - bar.x, ringS.y - bar.y) * 0.08)
     const cx = (bar.x + ringS.x) / 2
     const cy = Math.min(bar.y, ringS.y) - lift
     return {
       x: (1 - go) * (1 - go) * bar.x + 2 * (1 - go) * go * cx + go * go * ringS.x,
       y: (1 - go) * (1 - go) * bar.y + 2 * (1 - go) * go * cy + go * go * ringS.y,
-      heading: lerp(bar.heading, ringS.heading, turn),
+      // The short way round, so nothing spins.
+      heading: bar.heading + shortTurn(bar.heading, ringS.heading) * turn,
       length: lerp(bar.length, ringS.length, shrink),
       width: lerp(bar.width, ringS.width, shrink),
-      wrap: smooth(p, 0.25, 1),
+      wrap: turn,
       lit: lerp(bar.lit, ringS.lit, shrink),
     }
   }
 
   /**
-   * Points along a stroke up to a distance. It bends clockwise through wrap ×
-   * a full turn over its whole length: a gentle arc while it is long, closing
-   * into a circle only as it reaches the ring's length, so it never coils.
+   * Points along a stroke, from its start up to a distance. It bends
+   * clockwise through wrap × a full turn over its whole length, evenly either
+   * side of its middle: a gentle arc while it is long, closing into a circle
+   * only as it reaches the ring's length, so it never coils.
    */
   const strokePoints = (s, upTo) => {
     const k = s.length > 0 ? (2 * Math.PI * s.wrap) / s.length : 0
     const steps = 120
+    const half = s.length / 2
+    // Where the stroke starts and which way it heads there, worked back from its middle.
+    const h0 = s.heading - k * half
+    const x0 = k < 1e-4 ? s.x - half * Math.cos(s.heading) : s.x - (Math.sin(s.heading) - Math.sin(h0)) / k
+    const y0 = k < 1e-4 ? s.y - half * Math.sin(s.heading) : s.y + (Math.cos(s.heading) - Math.cos(h0)) / k
     const at = d =>
       k < 1e-4
-        ? [s.x + d * Math.cos(s.heading), s.y + d * Math.sin(s.heading)]
-        : [
-            s.x + (Math.sin(s.heading + k * d) - Math.sin(s.heading)) / k,
-            s.y - (Math.cos(s.heading + k * d) - Math.cos(s.heading)) / k,
-          ]
+        ? [x0 + d * Math.cos(h0), y0 + d * Math.sin(h0)]
+        : [x0 + (Math.sin(h0 + k * d) - Math.sin(h0)) / k, y0 - (Math.cos(h0 + k * d) - Math.cos(h0)) / k]
     const end = Math.min(upTo, s.length)
     const pts = []
     for (let i = 0; i <= steps; i++) {
