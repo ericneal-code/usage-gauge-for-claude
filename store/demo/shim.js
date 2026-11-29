@@ -196,7 +196,12 @@
           const vis = n => (n ? getComputedStyle(n).visibility === 'visible' : false)
           const op = n => (n ? Number(getComputedStyle(n).opacity).toFixed(2) : '-')
           const anim = copy ? copy.getAnimations()[0] : null
-          const state = `copy=${copy ? op(copy) : 'none'}  gauge=${op(root)}  target=${vis(target) ? op(target) : 'hidden'}`
+          // How much of the flying copy is colored, as a percentage of its length.
+          const greenPct = copy
+            ? Math.round((parseFloat(getComputedStyle(copy, '::before').width) / Math.max(1, copy.getBoundingClientRect().width)) * 100)
+            : null
+          const curlOn = !!document.querySelector('.um-curl')
+          const state = `copy=${copy ? `${op(copy)} green=${greenPct}% w=${Math.round(copy.getBoundingClientRect().width)}` : 'none'}  curl=${curlOn ? 'on' : 'off'}  gauge=${op(root)}  target=${vis(target) ? op(target) : 'hidden'}`
           samples++
           // Blank: no copy on screen and the bar or circle not fully shown.
           if (!copy && !(vis(target) && op(target) === '1.00' && op(root) === '1.00')) blank++
@@ -210,6 +215,8 @@
             pre.style.cssText =
               'position:fixed;inset:0;z-index:2147483647;margin:0;padding:16px;background:#fff;color:#111;font:13px/1.45 Consolas,monospace;white-space:pre'
             document.body.append(pre)
+            // Also hand it to the local test server, which saves it.
+            fetch(`/trace?n=${q.get('trace')}`, { method: 'POST', body: pre.textContent }).catch(() => {})
           }
         }
         requestAnimationFrame(step)

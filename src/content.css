@@ -1295,14 +1295,26 @@ html[data-mode='dark'] #um-usage-meter .um-dot-pop {
 .um-flyer {
   position: fixed;
   z-index: 2147483000;
+  display: block;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 0;
   overflow: hidden;
   background: hsl(var(--bg-400, 0 0% 90%));
   pointer-events: none;
 }
 
-.um-flyer-fill {
-  height: 100%;
+/* The colored part, as wide as the reading (set by the script). */
+.um-flyer::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--um-flyer-fill, 0%);
   border-radius: 999px;
+  background: var(--um-flyer-color, #3fa46a);
 }
 
 @media (prefers-reduced-motion: reduce) {

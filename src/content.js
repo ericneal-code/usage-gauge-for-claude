@@ -656,11 +656,13 @@
   const fly = (from, to, shown, color, duration = FLIGHT_MS) =>
     new Promise(resolve => {
       if (reducedMotion() || !from || !to || typeof document.body.animate !== 'function') return resolve(null)
-      const flyer = el(
-        'div',
-        { class: 'um-flyer', 'aria-hidden': 'true' },
-        el('div', { class: 'um-flyer-fill', style: { width: `${shown}%`, background: color } }),
-      )
+      // Its own element, with the colored part drawn by its ::before from two
+      // custom properties: it sits loose in claude.ai's page, and page-wide
+      // rules for plain nested boxes must never reach it (one stretching the
+      // colored part to full width would show 100% mid-flight).
+      const flyer = el('um-flyer', { class: 'um-flyer', 'aria-hidden': 'true' })
+      flyer.style.setProperty('--um-flyer-fill', `${shown}%`)
+      flyer.style.setProperty('--um-flyer-color', color)
       document.body.append(flyer)
       const lifted = '0 6px 18px rgba(0, 0, 0, 0.18)'
       const landed = '0 0 0 rgba(0, 0, 0, 0)'
@@ -742,7 +744,8 @@
       const track = svg('polyline', { class: 'um-curl-track' })
       const fill = svg('polyline', { class: 'um-curl-fill', stroke: color })
       const overlay = svg('svg', { class: 'um-curl', width, height, viewBox: `0 0 ${width} ${height}`, 'aria-hidden': 'true' }, track, fill)
-      Object.assign(overlay.style, { left: `${left}px`, top: `${top}px` })
+      // Sized inline too, so no page-wide rule for SVGs can resize it.
+      Object.assign(overlay.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` })
       document.body.append(overlay)
       const steps = 96
       const ox = line.ax - left
