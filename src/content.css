@@ -1320,3 +1320,15 @@ html[data-mode='dark'] #um-usage-meter .um-dot-pop {
 #um-usage-meter .um-pop-reset::first-letter {
   text-transform: uppercase;
 }
+
+/* The guide's circle spot: a ring where the circle would sit, named just
+   above it rather than across it. */
+.um-guide .um-guide-zone.um-guide-dot {
+  border-radius: 50%;
+}
+
+.um-guide-dot .um-guide-label {
+  top: auto;
+  bottom: calc(100% + 6px);
+  translate: -50% 0;
+}

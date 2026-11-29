@@ -1054,7 +1054,7 @@
    * there's room, else just below it). Its pop-up opens upward, toward the
    * side with room.
    */
-  const placeDot = (root, composer, box, vw, vh) => {
+  const dotSpot = (composer, box, vw, vh) => {
     const picker = modelPicker(composer)
     const area = chatArea(vw)
     let x
@@ -1070,8 +1070,11 @@
       x = box.right - DOT_SIZE
       y = box.bottom + 6
     }
-    x = UM.clamp(x, EDGE, vw - DOT_SIZE - EDGE)
-    y = UM.clamp(y, EDGE, vh - DOT_SIZE - 4)
+    return { x: UM.clamp(x, EDGE, vw - DOT_SIZE - EDGE), y: UM.clamp(y, EDGE, vh - DOT_SIZE - 4) }
+  }
+
+  const placeDot = (root, composer, box, vw, vh) => {
+    const { x, y } = dotSpot(composer, box, vw, vh)
     Object.assign(root.style, { left: `${Math.round(x)}px`, top: `${Math.round(y)}px`, width: '', bottom: '', maxHeight: '' })
     root.classList.toggle('um-pop-left', x < 300)
     root.classList.toggle('um-pop-below', y < 260)
@@ -1568,20 +1571,32 @@
     const overlaps = (a, b) =>
       a.left < b.left + b.width && b.left < a.left + a.width && a.top < b.top + b.height && b.top < a.top + a.height
     const others = dockZones(composer).filter(z => !isCurrentZone(z) && !overlaps(z, here))
+    const vw = document.documentElement.clientWidth
+    const vh = document.documentElement.clientHeight
+    // The smallest size: a ring where the circle would sit by the model
+    // picker, named, appearing last.
+    const spot = dotSpot(composer, composer.getBoundingClientRect(), vw, vh)
+    const ringPad = 4
+    const circle = {
+      left: spot.x - ringPad,
+      top: spot.y - ringPad,
+      width: DOT_SIZE + ringPad * 2,
+      height: DOT_SIZE + ringPad * 2,
+    }
     guide.spots.replaceChildren(
       box(here, 'um-guide-current', `${name} · now`, 60),
       ...others.map((z, i) => box(z, '', zoneName(z), 160 + i * 70)),
+      ...(overlaps(circle, here) ? [] : [box(circle, 'um-guide-dot', 'Circle · shrink with −', 160 + others.length * 70)]),
     )
-    const area = chatArea(document.documentElement.clientWidth)
+    const area = chatArea(vw)
     guide.card.style.left = `${Math.round((area.left + area.right) / 2)}px`
 
-    // Keep the spotlight's name on screen.
-    const vw = document.documentElement.clientWidth
-    const vh = document.documentElement.clientHeight
-    const tag = guide.spots.querySelector('.um-guide-current .um-guide-label')
-    const t = tag.getBoundingClientRect()
-    const nudge = t.right > vw - EDGE ? vw - EDGE - t.right : t.left < EDGE ? EDGE - t.left : 0
-    tag.style.marginLeft = `${Math.round(nudge)}px`
+    // Keep the spotlight's name, and the circle's, on screen.
+    for (const tag of guide.spots.querySelectorAll('.um-guide-current .um-guide-label, .um-guide-dot .um-guide-label')) {
+      const t = tag.getBoundingClientRect()
+      const nudge = t.right > vw - EDGE ? vw - EDGE - t.right : t.left < EDGE ? EDGE - t.left : 0
+      tag.style.marginLeft = `${Math.round(nudge)}px`
+    }
 
     // The card never hides the gauge: if they meet, it moves above or below it,
     // whichever has more room.
@@ -1616,7 +1631,7 @@
         'ul',
         { class: 'um-guide-tips' },
         el('li', {}, el('kbd', {}, 'Alt'), ' while dragging keeps it floating'),
-        el('li', {}, el('kbd', {}, '+'), ' and ', el('kbd', {}, '−'), ' change its size'),
+        el('li', {}, el('kbd', {}, '+'), ' and ', el('kbd', {}, '−'), ' change its size, down to a circle by the model picker'),
         el('li', {}, 'Every option is in the add-on’s settings'),
       ),
       el('button', { type: 'button', class: 'um-guide-ok', onclick: close }, 'Got it'),
