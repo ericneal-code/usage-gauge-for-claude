@@ -1291,30 +1291,23 @@ html[data-mode='dark'] #um-usage-meter .um-dot-pop {
   text-align: center;
 }
 
-/* The copy of the bar that flies between the bar and the circle. */
-.um-flyer {
+/* The stroke that morphs between the bar and the circle (its width is set
+   each frame by the script). */
+.um-morph {
   position: fixed;
   z-index: 2147483000;
-  display: block;
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  overflow: hidden;
-  background: hsl(var(--bg-400, 0 0% 90%));
+  overflow: visible;
   pointer-events: none;
 }
 
-/* The colored part, as wide as the reading (set by the script). */
-.um-flyer::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: var(--um-flyer-fill, 0%);
-  border-radius: 999px;
-  background: var(--um-flyer-color, #3fa46a);
+.um-morph polyline {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.um-morph .um-morph-track {
+  stroke: hsl(var(--bg-400, 0 0% 90%));
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1345,21 +1338,14 @@ html[data-mode='dark'] #um-usage-meter .um-dot-pop {
   translate: -50% 0;
 }
 
-/* The line curling into the ring (or uncurling): the ring's own stroke. */
-.um-curl {
+/* The bar's card fading away as the bar wraps into the circle (its look is
+   copied from the card by the script). */
+.um-card-ghost {
   position: fixed;
-  z-index: 2147483000;
-  overflow: visible;
+  z-index: 2147482999;
+  display: block;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
   pointer-events: none;
-}
-
-.um-curl polyline {
-  fill: none;
-  stroke-width: 3.2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.um-curl .um-curl-track {
-  stroke: hsl(var(--bg-400, 0 0% 90%));
 }

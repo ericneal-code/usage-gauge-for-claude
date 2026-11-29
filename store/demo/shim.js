@@ -190,18 +190,14 @@
         let blank = 0
         const step = () => {
           const t = Math.round(performance.now() - t0)
-          const copy = document.querySelector('.um-flyer')
+          // The morphing stroke that stands in for the bar or circle in between.
+          const copy = document.querySelector('.um-morph')
           const root = document.getElementById('um-usage-meter')
           const target = root && root.querySelector(back ? '.um-bar' : '.um-dot')
           const vis = n => (n ? getComputedStyle(n).visibility === 'visible' : false)
           const op = n => (n ? Number(getComputedStyle(n).opacity).toFixed(2) : '-')
-          const anim = copy ? copy.getAnimations()[0] : null
-          // How much of the flying copy is colored, as a percentage of its length.
-          const greenPct = copy
-            ? Math.round((parseFloat(getComputedStyle(copy, '::before').width) / Math.max(1, copy.getBoundingClientRect().width)) * 100)
-            : null
-          const curlOn = !!document.querySelector('.um-curl')
-          const state = `copy=${copy ? `${op(copy)} green=${greenPct}% w=${Math.round(copy.getBoundingClientRect().width)}` : 'none'}  curl=${curlOn ? 'on' : 'off'}  gauge=${op(root)}  target=${vis(target) ? op(target) : 'hidden'}`
+          const anim = null
+          const state = `copy=${copy ? op(copy) : 'none'}  gauge=${op(root)}  target=${vis(target) ? op(target) : 'hidden'}`
           samples++
           // Blank: no copy on screen and the bar or circle not fully shown.
           if (!copy && !(vis(target) && op(target) === '1.00' && op(root) === '1.00')) blank++

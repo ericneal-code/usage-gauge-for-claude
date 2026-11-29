@@ -641,157 +641,155 @@
     )
   }
 
-  const FLIGHT_MS = 620
-
-  /**
-   * Flies a copy of the bar from one rectangle to another, reshaping on the
-   * way (a pill becomes a circle, or back). It lifts a little mid-flight, so
-   * the move reads as one arc, and its shadow eases off as it lands, so it
-   * arrives looking exactly like what it lands on. It stays in place when it
-   * lands: the caller shows the real thing underneath, then calls the
-   * returned remove(), so there is never a frame with neither. Resolves with
-   * remove() on landing (also if the flight never runs, e.g. in a
-   * background tab); null with reduced motion.
-   */
-  const fly = (from, to, shown, color, duration = FLIGHT_MS) =>
-    new Promise(resolve => {
-      if (reducedMotion() || !from || !to || typeof document.body.animate !== 'function') return resolve(null)
-      // Its own element, with the colored part drawn by its ::before from two
-      // custom properties: it sits loose in claude.ai's page, and page-wide
-      // rules for plain nested boxes must never reach it (one stretching the
-      // colored part to full width would show 100% mid-flight).
-      const flyer = el('um-flyer', { class: 'um-flyer', 'aria-hidden': 'true' })
-      flyer.style.setProperty('--um-flyer-fill', `${shown}%`)
-      flyer.style.setProperty('--um-flyer-color', color)
-      document.body.append(flyer)
-      const lifted = '0 6px 18px rgba(0, 0, 0, 0.18)'
-      const landed = '0 0 0 rgba(0, 0, 0, 0)'
-      const frame = (r, extra = {}) => ({
-        left: `${r.left}px`,
-        top: `${r.top}px`,
-        width: `${r.width}px`,
-        height: `${r.height}px`,
-        borderRadius: `${Math.min(r.width, r.height) / 2}px`,
-        ...extra,
-      })
-      // Midway: already short and round-ended, a third of the way there and
-      // lifted, so it swoops rather than slides.
-      const mid = {
-        width: Math.max(to.width, from.width) * 0.32 + Math.min(to.width, from.width) * 0.3,
-        height: Math.max(from.height, to.height) * 0.75,
-      }
-      const cx = from.left + from.width / 2 + (to.left + to.width / 2 - (from.left + from.width / 2)) * 0.38
-      const cy = Math.min(from.top + from.height / 2, to.top + to.height / 2) - 22
-      const anim = flyer.animate(
-        [
-          frame(from, { boxShadow: landed }),
-          { ...frame({ left: cx - mid.width / 2, top: cy - mid.height / 2, ...mid }), boxShadow: lifted, offset: 0.45 },
-          frame(to, { boxShadow: landed }),
-        ],
-        { duration, easing: 'cubic-bezier(0.5, 0, 0.25, 1)', fill: 'forwards' },
-      )
-      const remove = () => flyer.remove()
-      let landedOnce = false
-      const land = () => {
-        if (landedOnce) return
-        landedOnce = true
-        resolve(remove)
-      }
-      anim.onfinish = land
-      anim.oncancel = land
-      setTimeout(land, duration + 300)
-      // Never leave the copy behind.
-      setTimeout(remove, duration + 1500)
-    })
+  // ---- bar ⇄ circle -----------------------------------------------------------
+  // One continuous morph, drawn as a single stroke: at one end it is exactly
+  // the bar (horizontal, or vertical filling from the bottom), at the other
+  // exactly the ring (starting at its top, running clockwise). In between it
+  // travels in an arc while it turns, shortens, thins and bends, so it wraps
+  // into the ring (or straightens out of it) as it moves. Its colored part
+  // is measured along the stroke, so it always shows the real reading.
 
   // The ring's geometry, as drawn by ring(): a 24px circle, radius 8.5, stroke 3.2.
   const RING_R = 8.5
   const RING_W = 3.2
-  const CURL_MS = 340
-  const LEG_MS = FLIGHT_MS - 120
+  const MORPH_MS = 820
 
   /**
-   * The ring unrolled: a straight line as long as the ring's circumference,
-   * starting at the ring's top and running right. `rect` is that line as a
-   * box (round ends included), for the flight to land on or leave from.
+   * A stroke's shape: where it starts, which way it heads (radians, screen
+   * coordinates), its length (less its round end caps), thickness, how far
+   * round it wraps (0 straight, 1 one full turn), and where its colored part ends.
    */
-  const ringLine = box => {
+  const barShape = (rect, shown) => {
+    const vertical = rect.height > rect.width
+    const thick = vertical ? rect.width : rect.height
+    const long = vertical ? rect.height : rect.width
+    return {
+      x: rect.left + thick / 2,
+      y: vertical ? rect.bottom - thick / 2 : rect.top + thick / 2,
+      heading: vertical ? -Math.PI / 2 : 0,
+      length: Math.max(0, long - thick),
+      width: thick,
+      wrap: 0,
+      // The real fill's rounded end sits at shown% of the bar; the stroke's
+      // round caps add half the thickness at each end.
+      lit: Math.max(0, (long * shown) / 100 - thick),
+    }
+  }
+
+  const ringShape = (box, shown) => {
     const cx = box.left + box.width / 2
     const cy = box.top + box.height / 2
     const length = 2 * Math.PI * RING_R
+    return { x: cx, y: cy - RING_R, heading: 0, length, width: RING_W, wrap: 1, lit: (length * shown) / 100 }
+  }
+
+  const lerp = (a, b, t) => a + (b - a) * t
+  const smooth = (t, from = 0, to = 1) => {
+    const u = UM.clamp((t - from) / (to - from), 0, 1)
+    return u * u * (3 - 2 * u)
+  }
+  const easeInOut = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
+
+  /**
+   * The stroke at progress p (0 = bar, 1 = ring): it travels the whole way,
+   * turns and shrinks over most of it, and starts bending a quarter of the
+   * way in, so the wrap happens on the move.
+   */
+  const shapeAt = (bar, ringS, p) => {
+    const go = easeInOut(p)
+    const turn = smooth(p, 0, 0.75)
+    const shrink = smooth(p, 0, 0.85)
+    // An arc: lifted a little above the straight line between the two starts.
+    const lift = Math.min(60, 18 + Math.hypot(ringS.x - bar.x, ringS.y - bar.y) * 0.08)
+    const cx = (bar.x + ringS.x) / 2
+    const cy = Math.min(bar.y, ringS.y) - lift
     return {
-      length,
-      ax: cx,
-      ay: cy - RING_R,
-      rect: { left: cx - RING_W / 2, top: cy - RING_R - RING_W / 2, width: length + RING_W, height: RING_W },
+      x: (1 - go) * (1 - go) * bar.x + 2 * (1 - go) * go * cx + go * go * ringS.x,
+      y: (1 - go) * (1 - go) * bar.y + 2 * (1 - go) * go * cy + go * go * ringS.y,
+      heading: lerp(bar.heading, ringS.heading, turn),
+      length: lerp(bar.length, ringS.length, shrink),
+      width: lerp(bar.width, ringS.width, shrink),
+      wrap: smooth(p, 0.25, 1),
+      lit: lerp(bar.lit, ringS.lit, shrink),
     }
   }
 
   /**
-   * Curls the unrolled ring into the ring (amount 0 → 1), or uncurls it
-   * (1 → 0). The line keeps its length and bends clockwise from the ring's
-   * top ever more tightly until it closes, so its colored part ends exactly
-   * where the ring's arc does. Drawn as an overlay; resolves with remove()
-   * when done (also if no frames are drawn).
+   * Points along a stroke up to a distance. It bends clockwise through wrap ×
+   * a full turn over its whole length: a gentle arc while it is long, closing
+   * into a circle only as it reaches the ring's length, so it never coils.
    */
-  const curl = (line, shown, color, fromAmount, toAmount) =>
+  const strokePoints = (s, upTo) => {
+    const k = s.length > 0 ? (2 * Math.PI * s.wrap) / s.length : 0
+    const steps = 120
+    const at = d =>
+      k < 1e-4
+        ? [s.x + d * Math.cos(s.heading), s.y + d * Math.sin(s.heading)]
+        : [
+            s.x + (Math.sin(s.heading + k * d) - Math.sin(s.heading)) / k,
+            s.y - (Math.cos(s.heading + k * d) - Math.cos(s.heading)) / k,
+          ]
+    const end = Math.min(upTo, s.length)
+    const pts = []
+    for (let i = 0; i <= steps; i++) {
+      const d = (s.length * i) / steps
+      if (d >= end) break
+      pts.push(at(d))
+    }
+    pts.push(at(end))
+    return pts.map(([px, py]) => `${px.toFixed(2)},${py.toFixed(2)}`).join(' ')
+  }
+
+  /**
+   * Runs the morph from p = from to p = to over MORPH_MS, drawn over the
+   * whole window. It draws its first shape at once (so it stands in for what
+   * just disappeared in the same frame), calls onProgress each frame, and
+   * resolves with remove() at its final shape (also if no frames are drawn,
+   * e.g. in a background tab).
+   */
+  const morph = (bar, ringS, shown, color, from, to, onProgress) =>
     new Promise(resolve => {
-      const pad = RING_W + 2
-      const left = line.ax - RING_R - pad
-      const top = line.ay - pad
-      const width = line.length + RING_R + pad * 2
-      const height = RING_R * 2 + pad * 2
-      const track = svg('polyline', { class: 'um-curl-track' })
-      const fill = svg('polyline', { class: 'um-curl-fill', stroke: color })
-      const overlay = svg('svg', { class: 'um-curl', width, height, viewBox: `0 0 ${width} ${height}`, 'aria-hidden': 'true' }, track, fill)
+      const vw = document.documentElement.clientWidth
+      const vh = document.documentElement.clientHeight
+      const track = svg('polyline', { class: 'um-morph-track' })
+      const fill = svg('polyline', { class: 'um-morph-fill', stroke: color })
+      const overlay = svg('svg', { class: 'um-morph', width: vw, height: vh, viewBox: `0 0 ${vw} ${vh}`, 'aria-hidden': 'true' }, track, fill)
       // Sized inline too, so no page-wide rule for SVGs can resize it.
-      Object.assign(overlay.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` })
-      document.body.append(overlay)
-      const steps = 96
-      const ox = line.ax - left
-      const oy = line.ay - top
-      // A point s along a line of constant length bent to curvature k.
-      const at = (s, k) => (k < 1e-4 ? [ox + s, oy] : [ox + Math.sin(k * s) / k, oy + (1 - Math.cos(k * s)) / k])
-      const list = pts => pts.map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(' ')
-      const end = (line.length * shown) / 100
-      const draw = amount => {
-        const k = amount / RING_R
-        const all = []
-        const lit = []
-        for (let i = 0; i <= steps; i++) {
-          const s = (line.length * i) / steps
-          all.push(at(s, k))
-          if (s < end) lit.push(at(s, k))
-        }
-        lit.push(at(end, k))
-        track.setAttribute('points', list(all))
-        fill.setAttribute('points', shown > 0 ? list(lit) : '')
+      Object.assign(overlay.style, { left: '0px', top: '0px', width: `${vw}px`, height: `${vh}px` })
+      const draw = p => {
+        const s = shapeAt(bar, ringS, p)
+        track.setAttribute('points', strokePoints(s, s.length))
+        track.style.strokeWidth = `${s.width}px`
+        fill.style.strokeWidth = `${s.width}px`
+        if (shown > 0) fill.setAttribute('points', strokePoints(s, s.lit))
+        else fill.removeAttribute('points')
+        onProgress?.(p)
       }
-      draw(fromAmount)
-      const ease = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
+      draw(from)
+      document.body.append(overlay)
       const remove = () => overlay.remove()
       let started = null
       let done = false
       const finish = () => {
         if (done) return
         done = true
-        draw(toAmount)
+        draw(to)
         resolve(remove)
       }
       const step = now => {
         if (done) return
         if (started === null) started = now
-        const t = Math.min(1, (now - started) / CURL_MS)
-        draw(fromAmount + (toAmount - fromAmount) * ease(t))
+        const t = Math.min(1, (now - started) / MORPH_MS)
+        draw(lerp(from, to, t))
         if (t < 1) requestAnimationFrame(step)
         else finish()
       }
       requestAnimationFrame(step)
-      setTimeout(finish, CURL_MS + 300)
-      setTimeout(remove, CURL_MS + 1500)
+      setTimeout(finish, MORPH_MS + 300)
+      setTimeout(remove, MORPH_MS + 1500)
     })
 
-  /** Removes the copy once the browser has drawn what replaces it. */
+  /** Removes the stand-in once the browser has drawn what replaces it. */
   const removeAfterPaint = remove => {
     if (!remove) return
     requestAnimationFrame(() => requestAnimationFrame(remove))
@@ -799,90 +797,95 @@
     setTimeout(remove, 250)
   }
 
-  /**
-   * The minimized bar flies down as a thin line as long as the ring, lands
-   * starting at the ring's top, and curls clockwise into the ring; the
-   * circle's face fades in under it as it closes.
-   */
+  const reading = () => {
+    const { pct } = barReading()
+    const used = UM.clamp(pct, 0, 100)
+    return { shown: settings.barFill === 'remaining' ? 100 - used : used, color: UM.blendColor(used, settings) }
+  }
+
+  /** The minimized bar wraps into the circle by the model picker on its way there. */
   const toDot = () => {
     const track = document.querySelector(`#${ROOT_ID} .um-bar`)
     const from = track && track.getBoundingClientRect()
-    const { pct } = barReading()
-    const used = UM.clamp(pct, 0, 100)
-    const shown = settings.barFill === 'remaining' ? 100 - used : used
-    const color = UM.blendColor(used, settings)
+    const oldRoot = document.getElementById(ROOT_ID)
+    const card = oldRoot && oldRoot.getBoundingClientRect()
+    const cardStyle = oldRoot && getComputedStyle(oldRoot)
+    const look = cardStyle && {
+      borderRadius: cardStyle.borderRadius,
+      background: cardStyle.backgroundColor,
+      boxShadow: cardStyle.boxShadow,
+    }
+    const { shown, color } = reading()
     liveMessage = 'Usage gauge is now a small circle by the model picker. Click it to bring the bar back.'
     save({ isDot: true })
     const dot = document.querySelector(`#${ROOT_ID} .um-dot`)
-    if (!dot) return
-    if (reducedMotion() || !from) return
-    const line = ringLine(dot.getBoundingClientRect())
+    if (!dot || reducedMotion() || !from) return
+    // The card the bar sat on fades away rather than vanishing (when it has
+    // one: a side panel's frame is see-through).
+    if (card && look && !/rgba\(.*,\s*0\)|transparent/.test(look.background)) {
+      const ghost = el('um-ghost', { class: 'um-card-ghost', 'aria-hidden': 'true' })
+      Object.assign(ghost.style, {
+        left: `${card.left}px`,
+        top: `${card.top}px`,
+        width: `${card.width}px`,
+        height: `${card.height}px`,
+        ...look,
+      })
+      document.body.append(ghost)
+      const fade = ghost.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing: 'ease-out', fill: 'forwards' })
+      if (fade) fade.onfinish = () => ghost.remove()
+      setTimeout(() => ghost.remove(), 600)
+    }
+    const bar = barShape(from, shown)
+    const ringS = ringShape(dot.getBoundingClientRect(), shown)
+    // The circle's face fades in under the stroke as it closes.
     dot.style.opacity = '0'
-    fly(from, line.rect, shown, color, LEG_MS).then(removeFlyer => {
-      // The flight ends as the straight line; the curl starts from exactly
-      // that line, so the hand-over can't be seen.
-      const curling = curl(line, shown, color, 0, 1)
-      removeAfterPaint(removeFlyer)
+    let faceIn = false
+    morph(bar, ringS, shown, color, 0, 1, p => {
+      if (faceIn || p < 0.8) return
+      faceIn = true
       dot.style.opacity = ''
-      const face = dot.animate?.([{ opacity: 0 }, { opacity: 1 }], {
-        duration: 160,
-        delay: CURL_MS - 160,
-        easing: 'ease-out',
-        fill: 'backwards',
-      })
-      curling.then(removeCurl => {
-        // Closed: the drawn ring sits exactly on the real one, which takes
-        // over, then gives a small settle.
-        face?.finish()
-        removeAfterPaint(removeCurl)
-        setTimeout(() => {
-          dot.animate?.(
-            [{ transform: 'scale(1)' }, { transform: 'scale(1.1)', offset: 0.4 }, { transform: 'scale(1)' }],
-            { duration: 240, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
-          )
-        }, 40)
-      })
+      dot.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: 'ease-out' })
+    }).then(remove => {
+      dot.style.opacity = ''
+      removeAfterPaint(remove)
+      setTimeout(() => {
+        dot.animate?.(
+          [{ transform: 'scale(1)' }, { transform: 'scale(1.1)', offset: 0.4 }, { transform: 'scale(1)' }],
+          { duration: 240, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
+        )
+      }, 40)
     })
   }
 
-  /**
-   * The reverse: the ring uncurls into a line from its top, which flies back
-   * up and stretches into the minimized bar.
-   */
+  /** The reverse: the ring straightens into the bar on its way back up. */
   const fromDot = () => {
     const dot = document.querySelector(`#${ROOT_ID} .um-dot`)
     const box = dot && dot.getBoundingClientRect()
-    const { pct } = barReading()
-    const used = UM.clamp(pct, 0, 100)
-    const shown = settings.barFill === 'remaining' ? 100 - used : used
-    const color = UM.blendColor(used, settings)
+    const { shown, color } = reading()
     liveMessage = 'Usage bar is back.'
     save({ isDot: false })
     focusLater('.um-icon[data-role="dot"]')
     const root = document.getElementById(ROOT_ID)
     const track = root && root.querySelector('.um-bar')
     if (!track || reducedMotion() || !box) return
-    const to = track.getBoundingClientRect()
-    const line = ringLine(box)
-    // Only the bar waits for the copy; the card around it (its + and −)
-    // fades in over the last stretch, so it is fully there when the copy lands.
+    const bar = barShape(track.getBoundingClientRect(), shown)
+    const ringS = ringShape(box, shown)
+    // Only the bar waits for the stroke; the card around it (its + and −)
+    // fades in over the last stretch, so it is fully there when it lands.
     track.style.visibility = 'hidden'
     const cardIn = root.animate?.([{ opacity: 0 }, { opacity: 1 }], {
       duration: 240,
-      delay: CURL_MS + LEG_MS - 260,
+      delay: MORPH_MS - 260,
       easing: 'ease-out',
       fill: 'backwards',
     })
-    curl(line, shown, color, 1, 0).then(removeCurl => {
-      fly(line.rect, to, shown, color, LEG_MS).then(removeFlyer => {
-        // The real bar appears under the copy in the same frame (with its
-        // card fully in, should the fade not have run); the copy goes once
-        // the bar has been drawn.
-        cardIn?.finish()
-        track.style.visibility = ''
-        removeAfterPaint(removeFlyer)
-      })
-      removeAfterPaint(removeCurl)
+    morph(bar, ringS, shown, color, 1, 0).then(remove => {
+      // The real bar appears under the stroke in the same frame; the stroke
+      // goes once the bar has been drawn.
+      cardIn?.finish()
+      track.style.visibility = ''
+      removeAfterPaint(remove)
     })
   }
 
