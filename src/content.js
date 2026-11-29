@@ -692,10 +692,6 @@
   }
 
   const lerp = (a, b, t) => a + (b - a) * t
-  const smooth = (t, from = 0, to = 1) => {
-    const u = UM.clamp((t - from) / (to - from), 0, 1)
-    return u * u * (3 - 2 * u)
-  }
   const easeInOut = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
   /** The turn from one heading to another the short way round (a half turn goes clockwise). */
   const shortTurn = (from, to) => {
@@ -706,33 +702,57 @@
   }
 
   /**
-   * The stroke at progress p (0 = bar, 1 = ring): it travels the whole way
-   * and shrinks over most of it, and from a fifth of the way in it bends,
-   * so the wrap happens on the move. Going back (ring to bar), the
-   * straightening is spread over the whole trip instead, so it eases out
-   * just as the bar reaches its full length rather than finishing early and
-   * leaving a long, slightly bent stroke to flatten all at once.
+   * The path the stroke's middle travels: a gentle arc lifted above the
+   * straight line between the bar's middle and the ring's (never above the
+   * top of the window), measured by distance, so path(u) is the point u of
+   * the way along it.
    */
-  const shapeAt = (bar, ringS, p, back = false) => {
-    const go = easeInOut(p)
-    // The middle turns in step with the bend: for a flat bar the two cancel
-    // at the end where the fill starts, so it simply curls up; a side bar
-    // also leans a quarter turn from its middle as it bends.
-    const turn = back ? smooth(p, 0, 1) : smooth(p, 0.2, 1)
-    const shrink = smooth(p, 0, 0.85)
-    // An arc: lifted a little above the straight line between the two middles.
+  const travelPath = (bar, ringS) => {
     const lift = Math.min(60, 18 + Math.hypot(ringS.x - bar.x, ringS.y - bar.y) * 0.08)
     const cx = (bar.x + ringS.x) / 2
-    const cy = Math.min(bar.y, ringS.y) - lift
+    const cy = Math.max(Math.min(bar.y, ringS.y) - lift, 24)
+    const curve = g => [
+      (1 - g) * (1 - g) * bar.x + 2 * (1 - g) * g * cx + g * g * ringS.x,
+      (1 - g) * (1 - g) * bar.y + 2 * (1 - g) * g * cy + g * g * ringS.y,
+    ]
+    const n = 96
+    const pts = [curve(0)]
+    const run = [0]
+    for (let i = 1; i <= n; i++) {
+      pts.push(curve(i / n))
+      run.push(run[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]))
+    }
+    const total = run[n]
+    return u => {
+      if (!(total > 0)) return pts[u < 0.5 ? 0 : n]
+      const d = UM.clamp(u, 0, 1) * total
+      let i = 1
+      while (i < n && run[i] < d) i++
+      const f = (d - run[i - 1]) / Math.max(1e-9, run[i] - run[i - 1])
+      return [lerp(pts[i - 1][0], pts[i][0], f), lerp(pts[i - 1][1], pts[i][1], f)]
+    }
+  }
+
+  /**
+   * The stroke u of the way there, by distance traveled (0 = bar, 1 = ring).
+   * Everything moves together with the distance: its middle is u of the way
+   * along the path, and its length, thickness, turn, bend and colored part
+   * are each u of the way from the bar's to the ring's. Halfway there it is
+   * halfway changed, and it is exactly the bar or the ring the moment it
+   * arrives. The middle turns the short way round in step with the bend:
+   * for a flat bar the two cancel at the end where the fill starts, so it
+   * simply curls; a side bar also leans a quarter turn from its middle.
+   */
+  const shapeAt = (bar, ringS, path, u) => {
+    const [x, y] = path(u)
     return {
-      x: (1 - go) * (1 - go) * bar.x + 2 * (1 - go) * go * cx + go * go * ringS.x,
-      y: (1 - go) * (1 - go) * bar.y + 2 * (1 - go) * go * cy + go * go * ringS.y,
-      // The short way round, so nothing spins.
-      heading: bar.heading + shortTurn(bar.heading, ringS.heading) * turn,
-      length: lerp(bar.length, ringS.length, shrink),
-      width: lerp(bar.width, ringS.width, shrink),
-      wrap: turn,
-      lit: lerp(bar.lit, ringS.lit, shrink),
+      x,
+      y,
+      heading: bar.heading + shortTurn(bar.heading, ringS.heading) * u,
+      length: lerp(bar.length, ringS.length, u),
+      width: lerp(bar.width, ringS.width, u),
+      wrap: u,
+      lit: lerp(bar.lit, ringS.lit, u),
     }
   }
 
@@ -750,8 +770,7 @@
     const h0 = s.heading - k * half
     // Drawn as a straight line only once its whole bend is too small to see
     // (judged by the total turn, not the curvature: on a long side bar a
-    // "small" curvature still bows several pixels, and dropping it at once
-    // made the end of the trip back snap straight).
+    // "small" curvature still bows several pixels).
     const straight = Math.abs(k * s.length) < 1e-5
     const x0 = straight ? s.x - half * Math.cos(s.heading) : s.x - (Math.sin(s.heading) - Math.sin(h0)) / k
     const y0 = straight ? s.y - half * Math.sin(s.heading) : s.y + (Math.cos(s.heading) - Math.cos(h0)) / k
@@ -767,15 +786,21 @@
       pts.push(at(d))
     }
     pts.push(at(end))
-    return pts.map(([px, py]) => `${px.toFixed(2)},${py.toFixed(2)}`).join(' ')
+    return pts
   }
+
+  const pointList = pts => pts.map(([px, py]) => `${px.toFixed(2)},${py.toFixed(2)}`).join(' ')
 
   /**
    * Runs the morph from p = from to p = to over MORPH_MS, drawn over the
-   * whole window. It draws its first shape at once (so it stands in for what
-   * just disappeared in the same frame), calls onProgress each frame, and
-   * resolves with remove() at its final shape (also if no frames are drawn,
-   * e.g. in a background tab).
+   * whole window: time eases in and out into distance traveled, and the
+   * shape follows the distance. If the stroke would reach past the window's
+   * edge (a bar against the right edge curling outward), the whole stroke
+   * shifts just enough to stay inside; the bar and the ring are on screen,
+   * so the shift fades to nothing at both ends. It draws its first shape at
+   * once (so it stands in for what just disappeared in the same frame),
+   * calls onProgress each frame, and resolves with remove() at its final
+   * shape (also if no frames are drawn, e.g. in a background tab).
    */
   const morph = (bar, ringS, shown, color, from, to, onProgress) =>
     new Promise(resolve => {
@@ -786,13 +811,25 @@
       const overlay = svg('svg', { class: 'um-morph', width: vw, height: vh, viewBox: `0 0 ${vw} ${vh}`, 'aria-hidden': 'true' }, track, fill)
       // Sized inline too, so no page-wide rule for SVGs can resize it.
       Object.assign(overlay.style, { left: '0px', top: '0px', width: `${vw}px`, height: `${vh}px` })
-      const back = from > to
+      const path = travelPath(bar, ringS)
+      const margin = 4
+      const inside = (lo, hi, size, pad) => (lo < pad ? pad - lo : hi > size - pad ? size - pad - hi : 0)
       const draw = p => {
-        const s = shapeAt(bar, ringS, p, back)
-        track.setAttribute('points', strokePoints(s, s.length))
-        track.style.strokeWidth = `${s.width}px`
-        fill.style.strokeWidth = `${s.width}px`
-        if (shown > 0) fill.setAttribute('points', strokePoints(s, s.lit))
+        const s = shapeAt(bar, ringS, path, easeInOut(p))
+        const all = strokePoints(s, s.length)
+        const pad = s.width / 2 + margin
+        const xs = all.map(q => q[0])
+        const ys = all.map(q => q[1])
+        const dx = inside(Math.min(...xs), Math.max(...xs), vw, pad)
+        const dy = inside(Math.min(...ys), Math.max(...ys), vh, pad)
+        const shift = dx || dy ? `translate(${dx.toFixed(2)} ${dy.toFixed(2)})` : null
+        for (const line of [track, fill]) {
+          if (shift) line.setAttribute('transform', shift)
+          else line.removeAttribute('transform')
+          line.style.strokeWidth = `${s.width}px`
+        }
+        track.setAttribute('points', pointList(all))
+        if (shown > 0) fill.setAttribute('points', pointList(strokePoints(s, s.lit)))
         else fill.removeAttribute('points')
         onProgress?.(p)
       }
@@ -811,8 +848,7 @@
         if (done) return
         if (started === null) started = now
         const t = Math.min(1, (now - started) / MORPH_MS)
-        // Going back, brisk while the ring opens and gentle as the bar settles.
-        draw(lerp(from, to, back ? 1 - (1 - t) * (1 - t) : t))
+        draw(lerp(from, to, t))
         if (t < 1) requestAnimationFrame(step)
         else finish()
       }
