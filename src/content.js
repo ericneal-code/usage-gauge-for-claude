@@ -708,14 +708,17 @@
   /**
    * The stroke at progress p (0 = bar, 1 = ring): it travels the whole way
    * and shrinks over most of it, and from a fifth of the way in it bends,
-   * so the wrap happens on the move.
+   * so the wrap happens on the move. Going back (ring to bar), the
+   * straightening is spread over the whole trip instead, so it eases out
+   * just as the bar reaches its full length rather than finishing early and
+   * leaving a long, slightly bent stroke to flatten all at once.
    */
-  const shapeAt = (bar, ringS, p) => {
+  const shapeAt = (bar, ringS, p, back = false) => {
     const go = easeInOut(p)
     // The middle turns in step with the bend: for a flat bar the two cancel
     // at the end where the fill starts, so it simply curls up; a side bar
     // also leans a quarter turn from its middle as it bends.
-    const turn = smooth(p, 0.2, 1)
+    const turn = back ? smooth(p, 0, 1) : smooth(p, 0.2, 1)
     const shrink = smooth(p, 0, 0.85)
     // An arc: lifted a little above the straight line between the two middles.
     const lift = Math.min(60, 18 + Math.hypot(ringS.x - bar.x, ringS.y - bar.y) * 0.08)
@@ -745,10 +748,15 @@
     const half = s.length / 2
     // Where the stroke starts and which way it heads there, worked back from its middle.
     const h0 = s.heading - k * half
-    const x0 = k < 1e-4 ? s.x - half * Math.cos(s.heading) : s.x - (Math.sin(s.heading) - Math.sin(h0)) / k
-    const y0 = k < 1e-4 ? s.y - half * Math.sin(s.heading) : s.y + (Math.cos(s.heading) - Math.cos(h0)) / k
+    // Drawn as a straight line only once its whole bend is too small to see
+    // (judged by the total turn, not the curvature: on a long side bar a
+    // "small" curvature still bows several pixels, and dropping it at once
+    // made the end of the trip back snap straight).
+    const straight = Math.abs(k * s.length) < 1e-5
+    const x0 = straight ? s.x - half * Math.cos(s.heading) : s.x - (Math.sin(s.heading) - Math.sin(h0)) / k
+    const y0 = straight ? s.y - half * Math.sin(s.heading) : s.y + (Math.cos(s.heading) - Math.cos(h0)) / k
     const at = d =>
-      k < 1e-4
+      straight
         ? [x0 + d * Math.cos(h0), y0 + d * Math.sin(h0)]
         : [x0 + (Math.sin(h0 + k * d) - Math.sin(h0)) / k, y0 - (Math.cos(h0 + k * d) - Math.cos(h0)) / k]
     const end = Math.min(upTo, s.length)
@@ -778,8 +786,9 @@
       const overlay = svg('svg', { class: 'um-morph', width: vw, height: vh, viewBox: `0 0 ${vw} ${vh}`, 'aria-hidden': 'true' }, track, fill)
       // Sized inline too, so no page-wide rule for SVGs can resize it.
       Object.assign(overlay.style, { left: '0px', top: '0px', width: `${vw}px`, height: `${vh}px` })
+      const back = from > to
       const draw = p => {
-        const s = shapeAt(bar, ringS, p)
+        const s = shapeAt(bar, ringS, p, back)
         track.setAttribute('points', strokePoints(s, s.length))
         track.style.strokeWidth = `${s.width}px`
         fill.style.strokeWidth = `${s.width}px`
@@ -802,7 +811,8 @@
         if (done) return
         if (started === null) started = now
         const t = Math.min(1, (now - started) / MORPH_MS)
-        draw(lerp(from, to, t))
+        // Going back, brisk while the ring opens and gentle as the bar settles.
+        draw(lerp(from, to, back ? 1 - (1 - t) * (1 - t) : t))
         if (t < 1) requestAnimationFrame(step)
         else finish()
       }
