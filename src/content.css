@@ -1332,3 +1332,22 @@ html[data-mode='dark'] #um-usage-meter .um-dot-pop {
   bottom: calc(100% + 6px);
   translate: -50% 0;
 }
+
+/* The line curling into the ring (or uncurling): the ring's own stroke. */
+.um-curl {
+  position: fixed;
+  z-index: 2147483000;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.um-curl polyline {
+  fill: none;
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.um-curl .um-curl-track {
+  stroke: hsl(var(--bg-400, 0 0% 90%));
+}
