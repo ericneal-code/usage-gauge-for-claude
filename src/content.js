@@ -995,15 +995,24 @@
   const dockDragStart = ev => {
     if (ev.button !== 0 || dock) return
     const source = ev.currentTarget
+    const pointerId = ev.pointerId
     const startX = ev.clientX
     const startY = ev.clientY
     let started = false
     let last = { x: startX, y: startY, alt: ev.altKey }
     try {
-      source.setPointerCapture(ev.pointerId)
+      source.setPointerCapture(pointerId)
     } catch {}
 
+    // Every way a drag can end is covered, so it can never get stuck: the
+    // release is heard on the whole window (not just the gauge, which may
+    // lose its hold on the pointer), a move with no button down counts as a
+    // release that went unheard (let go outside the window), and leaving the
+    // tab or window, or Esc, puts the gauge back where it was.
+    const ours = e => e.pointerId === undefined || e.pointerId === pointerId
     const move = e => {
+      if (!ours(e)) return
+      if (e.buttons === 0 && e.pointerType === 'mouse') return up(e)
       last = { x: e.clientX, y: e.clientY, alt: e.altKey }
       if (!started) {
         if (Math.hypot(e.clientX - startX, e.clientY - startY) < 6) return
@@ -1016,30 +1025,44 @@
       if (!started) return
       if (e.key === 'Escape') {
         e.preventDefault()
-        finish()
-        dockEnd(true)
+        cancel()
       } else if (e.key === 'Alt') {
         e.preventDefault()
         last = { ...last, alt: e.type === 'keydown' }
         dockMove(last)
       }
     }
-    const up = () => {
+    const up = e => {
+      if (e && !ours(e)) return
       finish()
-      if (started) dockEnd(false)
+      if (started) dockEnd(e && e.type === 'pointercancel')
+    }
+    const cancel = () => {
+      finish()
+      if (started) dockEnd(true)
+    }
+    const onHidden = () => {
+      if (document.hidden) cancel()
     }
     const finish = () => {
-      source.removeEventListener('pointermove', move)
-      source.removeEventListener('pointerup', up)
-      source.removeEventListener('pointercancel', up)
+      window.removeEventListener('pointermove', move, true)
+      window.removeEventListener('pointerup', up, true)
+      window.removeEventListener('pointercancel', up, true)
       window.removeEventListener('keydown', key, true)
       window.removeEventListener('keyup', key, true)
+      window.removeEventListener('blur', cancel)
+      document.removeEventListener('visibilitychange', onHidden)
+      try {
+        if (source.hasPointerCapture?.(pointerId)) source.releasePointerCapture(pointerId)
+      } catch {}
     }
-    source.addEventListener('pointermove', move)
-    source.addEventListener('pointerup', up)
-    source.addEventListener('pointercancel', up)
+    window.addEventListener('pointermove', move, true)
+    window.addEventListener('pointerup', up, true)
+    window.addEventListener('pointercancel', up, true)
     window.addEventListener('keydown', key, true)
     window.addEventListener('keyup', key, true)
+    window.addEventListener('blur', cancel)
+    document.addEventListener('visibilitychange', onHidden)
   }
 
   /** Lifts the gauge: hides it in place, shows the card and the zones. */
@@ -1139,18 +1162,29 @@
     layer.classList.remove('um-dock-shown')
     const quick = reducedMotion()
     document.documentElement.classList.remove('um-dock-grabbing')
+    // Marked as ending, so the sweep in render() leaves them to finish their
+    // animation; cleanup is safe to run more than once.
+    ghost.dataset.ending = '1'
+    layer.dataset.ending = '1'
     const cleanup = () => {
       ghost.remove()
       layer.remove()
     }
 
     if (cancelled) {
-      const r = root.getBoundingClientRect()
-      ghost.classList.add('um-dock-settling')
-      ghost.style.transform = `translate3d(${Math.round(r.left)}px, ${Math.round(r.top)}px, 0)`
+      try {
+        const r = root.getBoundingClientRect()
+        ghost.classList.add('um-dock-settling')
+        ghost.style.transform = `translate3d(${Math.round(r.left)}px, ${Math.round(r.top)}px, 0)`
+      } catch {}
       setTimeout(() => {
-        root.classList.remove('um-lifted')
-        cleanup()
+        try {
+          root.classList.remove('um-lifted')
+        } finally {
+          cleanup()
+          // claude.ai may have redrawn the page during the drag.
+          render()
+        }
       }, quick ? 0 : 220)
       return
     }
@@ -1162,20 +1196,25 @@
       ghost.style.width = `${Math.round(target.width)}px`
       ghost.style.height = `${Math.round(target.height)}px`
       setTimeout(() => {
-        justDocked = true
-        liveMessage = `Usage gauge docked: ${zoneName(target)}.`
-        save({ position: target.pos, ...(target.snap ? { sideSnap: target.snap } : {}) })
-        requestAnimationFrame(cleanup)
+        try {
+          justDocked = true
+          liveMessage = `Usage gauge docked: ${zoneName(target)}.`
+          save({ position: target.pos, ...(target.snap ? { sideSnap: target.snap } : {}) })
+        } finally {
+          requestAnimationFrame(cleanup)
+          // A background tab may never draw that frame.
+          setTimeout(cleanup, 400)
+        }
       }, quick ? 0 : 260)
       return
     }
 
     // No zone: float where it was dropped.
+    ghost.classList.add('um-dock-fading')
+    setTimeout(cleanup, quick ? 0 : 180)
     justDocked = true
     liveMessage = 'Usage gauge is now a floating window.'
     save({ position: 'float', floatX: Math.round(pos.left), floatY: Math.round(pos.top) })
-    ghost.classList.add('um-dock-fading')
-    setTimeout(cleanup, quick ? 0 : 180)
   }
 
   // ---- placement guide ------------------------------------------------------
@@ -1348,6 +1387,10 @@
 
   const render = () => {
     if (dock) return
+    // Never leave a drag behind: sweep away any card or outline that isn't
+    // part of a drag still finishing (render runs at least every 30 seconds).
+    for (const n of document.querySelectorAll('.um-dock-ghost:not([data-ending]), .um-dock-layer:not([data-ending])')) n.remove()
+    document.documentElement.classList.remove('um-dock-grabbing')
     try {
       const composer = findComposer()
       const old = document.getElementById(ROOT_ID)
