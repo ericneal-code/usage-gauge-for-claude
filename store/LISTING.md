@@ -37,7 +37,7 @@ To rebuild the packages: `.\build.ps1`.
 | Field | Value |
 |---|---|
 | Name | Usage Gauge for Claude |
-| Version | 1.4.0 |
+| Version | 1.4.1 |
 | Category | Chrome: **Productivity** (sub-category: Tools). Firefox (it has no Productivity category): **Alerts & Updates**, plus **Other** if it allows a second |
 | Language | English |
 | Homepage | https://github.com/ericneal-code/usage-gauge-for-claude |
