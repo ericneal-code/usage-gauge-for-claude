@@ -22,7 +22,7 @@ It follows claude.ai's light and dark themes.
 - **Placement guide**: the first time the gauge appears, a one-time guide spotlights where it is now, outlines every other spot it can go, and explains how to move it. Click anywhere, press **Esc** or choose **Got it** to close it (pressing the bar closes it and starts a drag). **Show the placement guide** in settings brings it back.
 - **Bar fills**: **Used** fills up as you use more; **Remaining** starts full and drains, like a fuel gauge.
 - **Toolbar badge** with your current percentage, and a pop-up with both limits and this week's breakdown (Chats, Claude Code and so on).
-- **Alerts** when a limit passes a level you choose (80% by default).
+- **Alerts** when a limit passes a level you choose (80% by default). Off until you turn them on in settings.
 - **Check rate**: how often it checks your usage and the open chat (every 1, 2, 5, 10 or 15 minutes; 1 by default). It also updates when you send a message or switch chats, and pauses while its tab is in the background.
 - **Advanced mode** (on by default, as in the Code tab version) shows **Session** (tokens read and written across the chat), **Speed** (output tokens per minute) and **Cost** tiles, plus a row with the chat's model, input, output, requests and average speed. These are estimates from the conversation's text: claude.ai doesn't report token counts, and the cost is what the chat would cost at Anthropic's API prices with prompt caching, not what your plan charges.
 - **Keyboard and screen-reader friendly**: every control is a real button with a label.

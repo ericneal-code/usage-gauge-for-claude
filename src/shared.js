@@ -35,7 +35,7 @@
     hidden: ['messages'],
     isMinimized: false,
     showBadge: true,
-    alertsOn: true,
+    alertsOn: false,
     alertAt: 80,
     /** Shows the Session, Speed and Cost tiles (on, as in the Code tab version). */
     advanced: true,

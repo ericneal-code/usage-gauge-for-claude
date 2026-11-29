@@ -87,7 +87,7 @@ For Chrome (plain text only), paste `store/description-plain.txt` instead: the s
 > **More at a glance**
 > • Your current percentage on the toolbar icon
 > • A pop-up with both limits, reset times and this week's usage by area (Chats, Claude Code and so on)
-> • Optional alerts when a limit passes a level you choose
+> • Optional alerts when a limit passes a level you choose (off until you turn them on)
 > • Session, Speed and Cost estimates for the open chat (on by default; turn them off in settings). These are estimates from the conversation's text: claude.ai doesn't publish token counts, and your plan isn't billed per token
 >
 > **Private by design.** Usage Gauge talks only to claude.ai, with your existing sign-in. It has no server, no analytics and no tracking, and it sends your data nowhere. Settings stay in your browser.
@@ -110,7 +110,7 @@ For Chrome (plain text only), paste `store/description-plain.txt` instead: the s
 |---|---|
 | `storage` | Saves the user's display settings (bar, colors, tile order, check rate) and the most recent usage reading for the toolbar badge, on the user's device. |
 | `alarms` | Refreshes the toolbar badge at the user's chosen check rate (at most every 5 minutes) while no claude.ai tab is open. |
-| `notifications` | Shows an optional alert when a usage limit passes the level the user set. Alerts can be turned off in settings. |
+| `notifications` | Shows an optional alert when a usage limit passes the level the user set. Alerts are off by default; the user turns them on in settings. |
 | Host permission `https://claude.ai/*` | Draws the gauge on claude.ai and reads the user's own usage figures and the open chat's length from claude.ai, using the user's existing sign-in. No other site is accessed. |
 | Remote code | **No.** All code is included in the package; nothing is downloaded or evaluated at runtime. |
 

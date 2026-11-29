@@ -1,6 +1,6 @@
 # Privacy policy: Usage Gauge for Claude
 
-_Last updated: 26 November 2026_
+_Last updated: 29 November 2026_
 
 Usage Gauge for Claude is an independent browser add-on. It is not made by, endorsed by or affiliated with Anthropic.
 
@@ -30,7 +30,7 @@ Nothing. The add-on talks only to claude.ai, using the requests claude.ai's own 
 - **claude.ai access** — to show the meter on claude.ai and read your usage there.
 - **storage** — to keep your settings and the last reading on your device.
 - **alarms** — to refresh the toolbar badge every few minutes.
-- **notifications** — to alert you when a limit passes the level you set. You can turn alerts off in the settings.
+- **notifications** — to alert you when a limit passes the level you set. Alerts are off unless you turn them on in the settings.
 
 ## Removing your data
 
