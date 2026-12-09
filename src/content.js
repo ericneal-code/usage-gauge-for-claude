@@ -1139,6 +1139,80 @@
     return input.closest('fieldset') || input.closest('form') || null
   }
 
+  // ---- theme -----------------------------------------------------------------
+  // The gauge takes its colors from the page as drawn: the message box's
+  // background and text color, measured, so it matches claude.ai in any
+  // theme whatever claude.ai calls its colors (its own theme variables are
+  // only the stylesheet's fallback). Set on <html> as --um-page-bg,
+  // --um-page-text and data-um-theme, so the gauge and everything it draws
+  // over the page (drag card, guide, the morph) share them.
+
+  const rgbOf = css => {
+    const m = /rgba?\(([^)]+)\)/.exec(css || '')
+    if (!m) return null
+    const [r, g, b, a = 1] = m[1].split(/[\s,/]+/).filter(Boolean).map(Number)
+    return [r, g, b, a].some(Number.isNaN) ? null : { r, g, b, a }
+  }
+
+  /** The message box's surface: the largest opaque box in its first few levels, else what it sits on. */
+  const surfaceOf = composer => {
+    let best = null
+    let bestArea = 0
+    const queue = [[composer, 0]]
+    while (queue.length) {
+      const [node, depth] = queue.shift()
+      const c = rgbOf(getComputedStyle(node).backgroundColor)
+      if (c && c.a > 0.5) {
+        const r = node.getBoundingClientRect()
+        if (r.width * r.height > bestArea) {
+          best = c
+          bestArea = r.width * r.height
+        }
+      }
+      if (depth < 3) for (const child of node.children) queue.push([child, depth + 1])
+    }
+    if (best) return best
+    for (let node = composer.parentElement; node; node = node.parentElement) {
+      const c = rgbOf(getComputedStyle(node).backgroundColor)
+      if (c && c.a > 0.5) return c
+    }
+    return null
+  }
+
+  let themeKey = ''
+  const syncTheme = () => {
+    const composer = findComposer()
+    if (!composer) return
+    const bg = surfaceOf(composer)
+    if (!bg) return
+    const dark = (0.2126 * bg.r + 0.7152 * bg.g + 0.0722 * bg.b) / 255 < 0.5
+    // The text color: the message box's, unless it reads poorly on the
+    // surface (a dimmed placeholder, say), then the page's, then a plain
+    // near-black or near-white.
+    const lum = c => {
+      const ch = v => {
+        const s = v / 255
+        return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4)
+      }
+      return 0.2126 * ch(c.r) + 0.7152 * ch(c.g) + 0.0722 * ch(c.b)
+    }
+    const contrast = c => {
+      const [a, b] = [lum(c), lum(bg)].sort((x, y) => y - x)
+      return (a + 0.05) / (b + 0.05)
+    }
+    const input = composer.querySelector('[contenteditable="true"]') || composer
+    const text =
+      [rgbOf(getComputedStyle(input).color), rgbOf(getComputedStyle(document.body).color)].find(c => c && contrast(c) >= 7) ||
+      (dark ? { r: 240, g: 238, b: 230 } : { r: 20, g: 20, b: 19 })
+    const key = `${bg.r},${bg.g},${bg.b}|${text.r},${text.g},${text.b}|${dark}`
+    if (key === themeKey) return
+    themeKey = key
+    const html = document.documentElement
+    html.style.setProperty('--um-page-bg', `rgb(${bg.r}, ${bg.g}, ${bg.b})`)
+    html.style.setProperty('--um-page-text', `rgb(${text.r}, ${text.g}, ${text.b})`)
+    html.dataset.umTheme = dark ? 'dark' : 'light'
+  }
+
   /**
    * Where the gauge is drawn now: the chosen Position, except that Left or
    * Right falls back to Above while the chat area has no room for a panel
@@ -1149,15 +1223,17 @@
   const effectivePlacement = composer => {
     const chosen = settings.position
     if ((chosen !== 'left' && chosen !== 'right') || !composer) return chosen
-    const need = settings.isMinimized ? SIDE_MIN_WIDTH : SIDE_MIN_CARD
-    return sideRoom(composer, chosen) >= need ? chosen : 'above'
+    const fits = settings.isMinimized
+      ? sideRoom(composer, chosen, SLIM_GAP) >= SIDE_MIN_WIDTH
+      : sideRoom(composer, chosen) >= SIDE_MIN_CARD
+    return fits ? chosen : 'above'
   }
 
-  /** The room beside the message box, inside the chat area, for a Left or Right panel. */
-  const sideRoom = (composer, side) => {
+  /** The room beside the message box, inside the chat area, for a Left or Right panel, keeping `gap` from the message box. */
+  const sideRoom = (composer, side, gap = GAP) => {
     const box = composer.getBoundingClientRect()
     const area = chatArea(document.documentElement.clientWidth)
-    return side === 'right' ? area.right - EDGE - (box.right + GAP) : box.left - GAP - (area.left + EDGE)
+    return side === 'right' ? area.right - EDGE - (box.right + gap) : box.left - gap - (area.left + EDGE)
   }
 
   /** Top, Left, Right, Floating and the circle sit over the page; Above and Below sit in its flow. */
@@ -1203,6 +1279,8 @@
   const FLOAT_WIDTH = 288
   const FLOAT_MIN_WIDTH = 220
   const GAP = 16
+  /** The slim side bar may sit this close to the message box, so it fits where space is tight (a zoomed page). */
+  const SLIM_GAP = 4
   const EDGE = 8
 
   const DOT_SIZE = 24
@@ -1310,8 +1388,10 @@
     const width = settings.isMinimized ? SIDE_MIN_WIDTH : Math.max(room, SIDE_MIN_CARD)
     style.width = `${Math.round(width)}px`
     // Open, the panel fills the room; minimized, the slim column sits at the
-    // bar's chosen snap: against the area's edge, or next to the message box.
-    const atEdge = !settings.isMinimized || settings.sideSnap === 'edge'
+    // bar's chosen snap: against the area's edge, or next to the message box
+    // (at the edge instead when there is too little room to sit apart).
+    const atEdge =
+      !settings.isMinimized || settings.sideSnap === 'edge' || sideRoom(composer, placement) < SIDE_MIN_WIDTH
     const left =
       placement === 'right'
         ? atEdge
@@ -1435,20 +1515,32 @@
       },
     ]
     const sideHeight = Math.max(80, box.bottom - top)
-    const side = (pos, snap, x, note) => ({ pos, snap, label: `${pos === 'left' ? 'Left' : 'Right'}`, note, left: x, top, width: SIDE_MIN_WIDTH, height: sideHeight })
+    // A side offers its spots wherever the slim side bar fits (close to the
+    // message box if need be, as on a zoomed page). If the open gauge has no
+    // room for its panel there, the spot is marked "thin bar" and dropping
+    // on it docks the gauge as the slim bar. When the two spots would nearly
+    // touch, it offers just the edge.
+    const slim = s => !settings.isMinimized && sideRoom(composer, s) < SIDE_MIN_CARD
+    const side = (pos, snap, x, note) => ({
+      pos,
+      snap,
+      slim: slim(pos),
+      label: `${pos === 'left' ? 'Left' : 'Right'}`,
+      note: slim(pos) ? `${note} · thin bar` : note,
+      left: x,
+      top,
+      width: SIDE_MIN_WIDTH,
+      height: sideHeight,
+    })
     const leftEdge = area.left + EDGE
     const leftNear = box.left - GAP - SIDE_MIN_WIDTH
     const rightNear = box.right + GAP
     const rightEdge = area.right - EDGE - SIDE_MIN_WIDTH
-    // A side only offers its spots where the gauge would really fit there (the
-    // same test that placement uses); when the two spots would nearly touch,
-    // it offers just the edge.
-    const need = settings.isMinimized ? SIDE_MIN_WIDTH : SIDE_MIN_CARD
-    if (leftNear >= leftEdge && sideRoom(composer, 'left') >= need) {
+    if (sideRoom(composer, 'left', SLIM_GAP) >= SIDE_MIN_WIDTH) {
       zones.push(side('left', 'edge', leftEdge, 'at the edge'))
       if (leftNear - leftEdge > SIDE_MIN_WIDTH + 12) zones.push(side('left', 'near', leftNear, 'next to the chat'))
     }
-    if (rightEdge >= rightNear && sideRoom(composer, 'right') >= need) {
+    if (sideRoom(composer, 'right', SLIM_GAP) >= SIDE_MIN_WIDTH) {
       zones.push(side('right', 'edge', rightEdge, 'at the edge'))
       if (rightEdge - rightNear > SIDE_MIN_WIDTH + 12) zones.push(side('right', 'near', rightNear, 'next to the chat'))
     }
@@ -1674,7 +1766,8 @@
         try {
           justDocked = true
           liveMessage = `Usage gauge docked: ${zoneName(target)}.`
-          save({ position: target.pos, ...(target.snap ? { sideSnap: target.snap } : {}) })
+          // A "thin bar" side spot docks the open gauge as the slim side bar.
+          save({ position: target.pos, ...(target.snap ? { sideSnap: target.snap } : {}), ...(target.slim ? { isMinimized: true } : {}) })
         } finally {
           requestAnimationFrame(cleanup)
           // A background tab may never draw that frame.
@@ -1879,6 +1972,9 @@
     for (const n of document.querySelectorAll('.um-dock-ghost:not([data-ending]), .um-dock-layer:not([data-ending])')) n.remove()
     document.documentElement.classList.remove('um-dock-grabbing')
     try {
+      syncTheme()
+    } catch {}
+    try {
       const composer = findComposer()
       const old = document.getElementById(ROOT_ID)
       if (!composer || !composer.parentElement) {
@@ -1925,6 +2021,19 @@
   const start = async () => {
     settings = await UM.loadSettings()
     render()
+
+    // Follow claude.ai's theme as it changes: its markers on <html> and
+    // <body>, and the system's light or dark setting. Measured at once and
+    // again a moment later, in case the page fades between themes.
+    const themeChanged = () => {
+      syncTheme()
+      setTimeout(syncTheme, 400)
+    }
+    const markers = ['class', 'data-mode', 'data-theme', 'data-color-mode']
+    new MutationObserver(themeChanged).observe(document.documentElement, { attributes: true, attributeFilter: markers })
+    new MutationObserver(themeChanged).observe(document.body, { attributes: true, attributeFilter: markers })
+    window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', themeChanged)
+
     await refreshUsage()
     refreshChat()
     let lastCheck = Date.now()

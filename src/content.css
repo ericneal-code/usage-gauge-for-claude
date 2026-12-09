@@ -1,16 +1,25 @@
-/* Usage gauge strip above the claude.ai message box. Colors come from
-   claude.ai's own theme variables (HSL triples such as "0 0% 97%"), so the
-   strip follows its light and dark modes; each has a fallback in case
-   claude.ai renames them. Only the bar and warnings use the chosen palette. */
+/* Usage gauge strip above the claude.ai message box. Its colors are read
+   from the page itself: the script measures the message box's background
+   and text color and sets them as --um-page-bg and --um-page-text (and
+   data-um-theme on <html>), so the gauge matches claude.ai in any theme,
+   whatever claude.ai calls its colors. Every other shade is mixed from
+   those two. claude.ai's own theme variables are only the fallback, for the
+   moment before the first measurement. Only the bar and warnings use the
+   chosen palette. */
+
+:root {
+  --um-s: var(--um-page-bg, hsl(var(--bg-000, 0 0% 100%)));
+  --um-t: var(--um-page-text, hsl(var(--text-100, 0 0% 7%)));
+}
 
 #um-usage-meter {
-  --um-surface: hsl(var(--bg-000, 0 0% 100%));
-  --um-text: hsl(var(--text-100, 0 0% 7%));
-  --um-muted: hsl(var(--text-400, 0 0% 47%));
-  --um-line: hsl(var(--border-300, 0 0% 12%) / 0.15);
-  --um-ring: hsl(var(--border-300, 0 0% 12%) / 0.12);
-  --um-hover: hsl(var(--bg-300, 0 0% 94%));
-  --um-track: hsl(var(--bg-400, 0 0% 90%));
+  --um-surface: var(--um-s);
+  --um-text: var(--um-t);
+  --um-muted: color-mix(in srgb, var(--um-t) 58%, var(--um-s));
+  --um-line: color-mix(in srgb, var(--um-t) 15%, transparent);
+  --um-ring: color-mix(in srgb, var(--um-t) 12%, transparent);
+  --um-hover: color-mix(in srgb, var(--um-t) 6%, var(--um-s));
+  --um-track: color-mix(in srgb, var(--um-t) 11%, var(--um-s));
   --um-focus: hsl(var(--accent-100, 213 71% 47%));
   --um-notice: hsl(var(--warning-100, 39 97% 35%));
   container-type: inline-size;
@@ -27,7 +36,7 @@
   color: var(--um-text);
 }
 
-html[data-mode='dark'] #um-usage-meter {
+html[data-um-theme='dark'] #um-usage-meter {
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25), 0 0 0 1px var(--um-ring);
 }
 
@@ -351,7 +360,7 @@ html[data-mode='dark'] #um-usage-meter {
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.12), 0 0 0 1px var(--um-ring);
 }
 
-html[data-mode='dark'] #um-usage-meter.um-float {
+html[data-um-theme='dark'] #um-usage-meter.um-float {
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.4), 0 0 0 1px var(--um-ring);
 }
 
@@ -560,7 +569,7 @@ html[data-mode='dark'] #um-usage-meter.um-float {
   pointer-events: auto;
 }
 
-html[data-mode='dark'] #um-usage-meter.um-side .um-side-main {
+html[data-um-theme='dark'] #um-usage-meter.um-side .um-side-main {
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.4), 0 0 0 1px var(--um-ring);
 }
 
@@ -602,7 +611,7 @@ html[data-mode='dark'] #um-usage-meter.um-side .um-side-main {
 
 /* The side frame stays invisible in dark mode too: the floating
    positions' dark-mode outline must not draw around it. */
-html[data-mode='dark'] #um-usage-meter.um-side {
+html[data-um-theme='dark'] #um-usage-meter.um-side {
   box-shadow: none;
 }
 
@@ -635,11 +644,11 @@ html[data-mode='dark'] #um-usage-meter.um-side {
 .um-dock-layer,
 .um-dock-ghost,
 .um-guide {
-  --um-surface: hsl(var(--bg-000, 0 0% 100%));
-  --um-text: hsl(var(--text-100, 0 0% 7%));
-  --um-muted: hsl(var(--text-400, 0 0% 47%));
-  --um-ring: hsl(var(--border-300, 0 0% 12%) / 0.14);
-  --um-track: hsl(var(--bg-400, 0 0% 90%));
+  --um-surface: var(--um-s);
+  --um-text: var(--um-t);
+  --um-muted: color-mix(in srgb, var(--um-t) 58%, var(--um-s));
+  --um-ring: color-mix(in srgb, var(--um-t) 14%, transparent);
+  --um-track: color-mix(in srgb, var(--um-t) 11%, var(--um-s));
   --um-accent: #d97757;
   font-family: inherit;
 }
@@ -692,9 +701,9 @@ html.um-dock-grabbing * {
 .um-dock-zone {
   position: fixed;
   box-sizing: border-box;
-  border: 1.5px dashed hsl(var(--text-400, 0 0% 47%) / 0.55);
+  border: 1.5px dashed color-mix(in srgb, var(--um-t) 32%, transparent);
   border-radius: 12px;
-  background: hsl(var(--bg-300, 0 0% 94%) / 0.45);
+  background: color-mix(in srgb, var(--um-t) 3%, color-mix(in srgb, var(--um-s) 45%, transparent));
   scale: 0.97;
   transition: scale 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.2), background-color 0.18s ease, border-color 0.18s ease,
     box-shadow 0.22s ease, opacity 0.18s ease;
@@ -877,7 +886,7 @@ html.um-dock-grabbing * {
 
 .um-guide .um-guide-zone {
   border: 1.5px dashed rgb(217 119 87 / 0.9);
-  background: hsl(var(--bg-000, 0 0% 100%) / 0.72);
+  background: color-mix(in srgb, var(--um-s) 72%, transparent);
   box-shadow: 0 4px 18px rgb(0 0 0 / 0.12);
   opacity: 0;
   scale: 0.94;
@@ -1008,7 +1017,7 @@ html.um-dock-grabbing * {
   min-width: 1.4em;
   padding: 0 5px;
   border-radius: 5px;
-  background: hsl(var(--bg-300, 0 0% 94%));
+  background: color-mix(in srgb, var(--um-t) 7%, var(--um-s));
   box-shadow: inset 0 -1px 0 var(--um-ring), 0 0 0 1px var(--um-ring);
   color: var(--um-text);
   font: inherit;
@@ -1080,7 +1089,7 @@ html.um-dock-grabbing * {
   cursor: default;
 }
 
-html[data-mode='dark'] #um-usage-meter.um-dotmode {
+html[data-um-theme='dark'] #um-usage-meter.um-dotmode {
   box-shadow: none;
 }
 
@@ -1148,7 +1157,7 @@ html[data-mode='dark'] #um-usage-meter.um-dotmode {
   transition: opacity 0.16s ease 0.15s, transform 0.22s ease 0.15s, visibility 0s linear 0.37s;
 }
 
-html[data-mode='dark'] #um-usage-meter .um-dot-pop {
+html[data-um-theme='dark'] #um-usage-meter .um-dot-pop {
   box-shadow: 0 0 0 1px var(--um-ring), 0 18px 44px rgb(0 0 0 / 0.5), 0 4px 12px rgb(0 0 0 / 0.3);
 }
 
@@ -1307,7 +1316,7 @@ html[data-mode='dark'] #um-usage-meter .um-dot-pop {
 }
 
 .um-morph .um-morph-track {
-  stroke: hsl(var(--bg-400, 0 0% 90%));
+  stroke: color-mix(in srgb, var(--um-t) 11%, var(--um-s));
 }
 
 @media (prefers-reduced-motion: reduce) {
